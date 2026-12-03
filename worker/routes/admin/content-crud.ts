@@ -204,6 +204,10 @@ export function makeContentRouter(kind: ContentKind) {
         ] as const) {
           if (body[key] !== undefined) values[key] = body[key];
         }
+        // Guide inserts require a format; the editor sends its mode instead.
+        if (kind === 'guides' && (typeof values.contentFormat !== 'string' || !values.contentFormat.trim())) {
+          values.contentFormat = values.contentMode === 'html' ? 'html' : 'markdown';
+        }
         sanitizeLinkFields(values);
         if (kind === 'blog') {
           values.views = 0;
