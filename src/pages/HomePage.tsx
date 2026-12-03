@@ -126,7 +126,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             className="text-[var(--text-primary)] font-['Inter',sans-serif] mb-4 lg:mb-8 leading-relaxed"
             style={{ fontSize: 'clamp(16px, 2vw, 18px)', lineHeight: '1.6' }}
           >
-            Your one-stop hub for <span className="text-[var(--brand)]" style={{ fontWeight: 600 }}>apps, extensions</span> and more!
+            Find <span className="text-[var(--brand)]" style={{ fontWeight: 600 }}>apps, extensions, and setup guides</span> for manga, manhwa, anime, and light novels.
           </p>
 
           {/* Autocomplete Input Search */}
@@ -369,7 +369,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
       <div className="md:hidden relative z-10">
         <div className="bg-[var(--bg-surface)] border border-[var(--divider)] rounded-[20px] p-4 shadow-sm">
           <h2 className="text-lg font-bold text-[var(--brand)] font-['Poppins',sans-serif] mb-1">
-            Made for the Community ❤️
+            Explore the directory
           </h2>
           <p className="text-sm text-[var(--text-secondary)] font-['Inter',sans-serif] mb-3">
             Miyomi helps anime, manga and novel fans discover:
