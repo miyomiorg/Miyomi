@@ -164,7 +164,7 @@ export function AboutPage() {
             transition={{ duration: 0.5, delay: 0.4 }}
             className="text-[var(--text-secondary)] font-['Inter',sans-serif] max-w-md mx-auto text-sm md:text-base leading-relaxed"
           >
-            A curated directory for manga, anime, novel apps, extensions, guides, and community resources.
+            An independent, fan-run directory for manga, manhwa, anime, and light novels.
           </motion.p>
         </section>
 
@@ -178,7 +178,7 @@ export function AboutPage() {
           <div className="order-2 md:order-1 text-left">
             <h2 className="text-[var(--text-primary)] font-bold text-xl md:text-2xl mb-4">What is Miyomi?</h2>
             <p className="text-[var(--text-secondary)] text-sm md:text-base leading-relaxed mb-4">
-              Miyomi is a community-driven directory designed to help users discover trusted manga, anime, novel, and reading-related resources. Finding the right app or extension when they're scattered across different platforms is a pain. We organize software, extensions, guides, and useful tools in one searchable place.
+              We keep track of the apps people use to read manga and manhwa, watch anime, and read light novels. You can see what runs on your device, find extensions for your app, and follow a guide to get set up.
             </p>
           </div>
           <div className="order-1 md:order-2 hidden md:flex justify-center">
@@ -189,7 +189,7 @@ export function AboutPage() {
         {/* OUR MISSION */}
         <section>
           <h2 className="text-[var(--text-primary)] font-bold text-xl md:text-2xl mb-8 text-center">
-            Our Mission
+            How we run Miyomi
           </h2>
           <motion.div variants={containerVariants} initial="hidden" whileInView="show" viewport={{ once: true, margin: "-50px" }} className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-8 md:gap-y-6">
             <ResponsiveCard variants={itemVariants} className="flex flex-col gap-3 text-left">
@@ -197,9 +197,9 @@ export function AboutPage() {
                 <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center">
                   <Target className="w-5 h-5 text-blue-500" />
                 </div>
-                <h3 className="font-bold text-[var(--text-primary)] text-base">Discoverability</h3>
+                <h3 className="font-bold text-[var(--text-primary)] text-base">Find the right app</h3>
               </div>
-              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">Help users find quality resources quickly without the hassle of searching the web.</p>
+              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">Browse apps by platform and what you want to read or watch.</p>
             </ResponsiveCard>
 
             <ResponsiveCard variants={itemVariants} className="flex flex-col gap-3 text-left">
@@ -207,9 +207,9 @@ export function AboutPage() {
                 <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center">
                   <Eye className="w-5 h-5 text-purple-500" />
                 </div>
-                <h3 className="font-bold text-[var(--text-primary)] text-base">Transparency</h3>
+                <h3 className="font-bold text-[var(--text-primary)] text-base">Link to the source</h3>
               </div>
-              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">Clearly explain what resources are and where they come from for user safety.</p>
+              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">We link to the developers and projects behind the listings so you know where they come from.</p>
             </ResponsiveCard>
 
             <ResponsiveCard variants={itemVariants} className="flex flex-col gap-3 text-left">
@@ -217,9 +217,9 @@ export function AboutPage() {
                 <div className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center">
                   <Globe className="w-5 h-5 text-emerald-500" />
                 </div>
-                <h3 className="font-bold text-[var(--text-primary)] text-base">Community</h3>
+                <h3 className="font-bold text-[var(--text-primary)] text-base">Take community suggestions</h3>
               </div>
-              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">Support open communities, contributors, and independent creators actively.</p>
+              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">Readers and contributors suggest apps and flag listings that are out of date.</p>
             </ResponsiveCard>
 
             <ResponsiveCard variants={itemVariants} className="flex flex-col gap-3 text-left">
@@ -227,9 +227,9 @@ export function AboutPage() {
                 <div className="w-10 h-10 rounded-full bg-orange-500/10 flex items-center justify-center">
                   <Zap className="w-5 h-5 text-orange-500" />
                 </div>
-                <h3 className="font-bold text-[var(--text-primary)] text-base">Simplicity</h3>
+                <h3 className="font-bold text-[var(--text-primary)] text-base">Write practical guides</h3>
               </div>
-              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">Make discovery easy and accessible for everyone, no matter their technical skill.</p>
+              <p className="text-xs md:text-sm text-[var(--text-secondary)] leading-relaxed">Our guides walk through installing apps, adding extensions, and fixing common problems.</p>
             </ResponsiveCard>
           </motion.div>
         </section>
@@ -363,7 +363,7 @@ export function AboutPage() {
                   </div>
                 ))}
                 <div className="flex items-center justify-center p-3 text-center md:bg-blue-500/10 border border-blue-500/20 rounded-xl mt-2">
-                  <p className="text-xs text-blue-400 font-medium">And You! Thank you for your feedback, reports, and submissions</p>
+                  <p className="text-xs text-blue-400 font-medium">Thanks to everyone who suggests a listing or sends us a correction.</p>
                 </div>
               </div>
             </div>
@@ -379,11 +379,11 @@ export function AboutPage() {
                 </h2>
               </div>
               <p className="text-sm text-[var(--text-secondary)] mb-8 leading-relaxed">
-                Help Miyomi Grow! Support development, infrastructure, moderation, and future improvements.
+                Donations help cover hosting and keep the directory running.
               </p>
 
               <Link to="/donate" className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-blue-500 text-white font-bold text-sm hover:bg-blue-600 transition-colors mb-8 shadow-[0_0_20px_rgba(59,130,246,0.35)]">
-                <Heart className="w-4 h-4 fill-current" /> Help Miyomi Grow
+                <Heart className="w-4 h-4 fill-current" /> Donate
               </Link>
 
               <p className="text-[11px] text-[var(--text-secondary)] mb-4">Follow us on social networks</p>
@@ -412,17 +412,17 @@ export function AboutPage() {
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-3 justify-start">
                 <Users className="w-5 h-5 text-cyan-400" />
-                <h3 className="font-bold text-[var(--text-primary)] text-lg">Community-Driven</h3>
+                <h3 className="font-bold text-[var(--text-primary)] text-lg">Help keep the directory current</h3>
               </div>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed text-left">
-                Miyomi is an independent fan-run project. The directory currently grows almost entirely through your help. If you find any errors or are willing to add more entries, please help us out!
+                Know an app we missed, or found a broken link? Send us a listing or a correction.
               </p>
               <div className="flex flex-col sm:flex-row items-center gap-3 mt-6 justify-start">
                 <Link to="/contribute" className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-cyan-500 text-white font-bold text-sm hover:bg-cyan-600 transition-colors flex items-center justify-center gap-2">
                   <UploadCloud className="w-4 h-4" /> Use the Contribute page
                 </Link>
                 <a href="https://github.com/miyomiorg/Miyomi/issues/new" target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[var(--bg-elev-2)] border border-[var(--divider)] text-[var(--text-primary)] font-bold text-sm hover:bg-[var(--bg-elev-3)] transition-colors flex items-center justify-center gap-2">
-                  <Github className="w-4 h-4" /> Open a Github Issue
+                  <Github className="w-4 h-4" /> Open a GitHub issue
                 </a>
               </div>
             </div>
@@ -437,7 +437,7 @@ export function AboutPage() {
               <p className="text-sm text-[var(--text-primary)]">
                 <span className="font-bold">Also Visit</span> <a href="https://everythingmoe.com/" target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline font-medium">EverythingMoe</a>, <a href="https://wotaku.wiki/" target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline font-medium">Wotaku</a> & <a href="https://theindex.moe/" target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline font-medium">TheIndex</a>
               </p>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">Some amazing resources we refer to.</p>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">Other directories we use.</p>
             </div>
           </div>
         </motion.section>
