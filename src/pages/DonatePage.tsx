@@ -480,21 +480,22 @@ export function DonatePage() {
                     <Heart className="w-4 h-4 md:w-3.5 md:h-3.5" />
                     Where Funds Go
                   </div>
-                  <ul className="space-y-3 md:space-y-2 mb-3">
+                  <ul className="space-y-3 mb-4">
                     {displayWhereFundsGo.map((item, i) => (
-                      <li key={i} className="flex items-center text-sm w-full min-w-0">
-                        <span className="text-[var(--text-secondary)] flex items-center gap-2 truncate flex-shrink min-w-0">
-                          <span className="w-1 h-1 rounded-full bg-pink-400 shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        <span className="flex-1 mx-2 border-b border-dotted border-[var(--text-secondary)] opacity-30 mt-1 min-w-[10px]" />
-                        <span className="text-[var(--text-primary)] font-medium text-xs whitespace-nowrap flex-shrink-0">{item.value}</span>
+                      <li key={i} className="flex items-start gap-2.5 min-w-0">
+                        <span aria-hidden="true" className="mt-2 w-1 h-1 rounded-full bg-pink-400 shrink-0" />
+                        <div className="min-w-0 [overflow-wrap:anywhere]">
+                          <p className="text-sm font-medium leading-snug text-[var(--text-primary)]">{item.label}</p>
+                          {item.value && (
+                            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{item.value}</p>
+                          )}
+                        </div>
                       </li>
                     ))}
                   </ul>
                 </div>
                 <div className="pt-3 border-t border-[var(--divider)] hidden md:block">
-                  <p className="text-xs text-[var(--text-secondary)]">No salaries. No profit.<br />100% goes toward keeping Miyomi online.</p>
+                  <p className="text-xs text-[var(--text-secondary)]">No salaries. No profit.<br />Donations support the work of running and improving Miyomi.</p>
                 </div>
               </div>
             )}
