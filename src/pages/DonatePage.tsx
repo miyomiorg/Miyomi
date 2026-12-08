@@ -234,22 +234,25 @@ function parseAnnualCost(value: string): number | null {
 }
 
 function RunningCosts({ items }: { items: TransparencyItem[] }) {
-  const costs = items.map((item, index) => ({
+  const costs = items.map(item => ({ ...item, amount: parseAnnualCost(item.value) }));
+  const paidCosts = costs.filter(({ amount }) => amount > 0).map((item, index) => ({
     ...item,
-    amount: parseAnnualCost(item.value),
-    color: `var(--support-slice-${index % 5 + 1})`,
+    color: `var(--chart-${index % 5 + 1}, var(--support-accent))`,
   }));
-  const paidCosts = costs.filter(({ amount }) => amount > 0);
+  const otherCosts = costs.filter(({ amount }) => amount === null || amount === 0);
   const total = paidCosts.reduce((sum, { amount }) => sum + amount, 0);
+  const combinedBudget = paidCosts.length === 1 && /^website operations$/i.test(paidCosts[0].label.trim());
   let covered = 0;
   const segments = paidCosts.map(({ amount, color }) => {
     const start = covered;
-    covered += (amount / total) * 100;
-    return `${color} ${start}% ${covered}%`;
+    const share = (amount / total) * 100;
+    covered += share;
+    const end = covered - Math.min(.7, share * .15);
+    return `${color} ${start}% ${end}%, var(--support-surface) ${end}% ${covered}%`;
   });
   const background = paidCosts.length === 1
     ? paidCosts[0].color
-    : paidCosts.length > 1 ? `conic-gradient(${segments.join(', ')})` : undefined;
+    : paidCosts.length > 1 ? `conic-gradient(from -90deg, ${segments.join(', ')})` : undefined;
 
   return (
     <section className={styles.costs} aria-labelledby="running-cost-title">
@@ -262,32 +265,57 @@ function RunningCosts({ items }: { items: TransparencyItem[] }) {
             <span>per year</span>
           </p>
         </div>
-        {costs.length > 0 && (
+        {paidCosts.length > 0 && (
           <dl className={styles.ledger}>
-            {costs.map(({ label, value, amount, color }, index) => (
+            {paidCosts.map(({ label, description, amount, color }, index) => (
               <div key={index}>
                 <dt>
-                  <span className={styles.costSwatch} style={{ backgroundColor: amount > 0 ? color : undefined }} aria-hidden="true" />
-                  {label}
+                  <span className={styles.costSwatch} style={{ backgroundColor: color }} aria-hidden="true" />
+                  {combinedBudget ? 'Operating budget' : label}
                 </dt>
-                <dd>
-                  {amount === null ? value : costFormatter.format(amount)}
-                  {paidCosts.length === 1 && amount > 0 && /^website operations$/i.test(label.trim()) && (
-                    <>
-                      {' combined'}
-                      <ul className={styles.costCategories}>
-                        <li>Backend and infrastructure</li>
-                        <li>Maintenance and miscellaneous</li>
-                      </ul>
-                    </>
-                  )}
-                </dd>
+                <dd>{costFormatter.format(amount)}</dd>
+                {description && <dd className={styles.costDescription}>{description}</dd>}
               </div>
             ))}
           </dl>
         )}
       </div>
-      <p className={styles.currency}>Paid costs are shown as annual amounts in USD.</p>
+      {otherCosts.length > 0 && (
+        <dl className={`${styles.ledger} ${styles.otherCosts}`}>
+          {otherCosts.map(({ label, description, value, amount }, index) => {
+            const isMiyomiDomain = /^(?:miyomi domain|miyomi\.app)$/i.test(label.trim());
+            const prepaid = isMiyomiDomain
+              ? /^prepaid(?:\s+for\s+([^·]+))?(?:\s*·\s*(.+))?$/i.exec(value.trim())
+              : null;
+            const prepaidTerm = prepaid?.[1]?.trim();
+            const domainDetails = description || prepaid?.[2];
+
+            return (
+              <div key={index} className={isMiyomiDomain ? styles.domainRow : undefined}>
+                {isMiyomiDomain ? (
+                  <dt>
+                    <span>miyomi.app</span>
+                    <small>Domain registration</small>
+                    {domainDetails && <small>{domainDetails}</small>}
+                  </dt>
+                ) : <dt>{label}</dt>}
+                <dd>
+                  {prepaid ? (
+                    <>
+                      <span className={styles.domainStatus}>Prepaid</span>
+                      {prepaidTerm && <small>{prepaidTerm}</small>}
+                    </>
+                  ) : amount === 0 ? costFormatter.format(amount) : value}
+                </dd>
+                {!isMiyomiDomain && description && <dd className={styles.costDescription}>{description}</dd>}
+              </div>
+            );
+          })}
+        </dl>
+      )}
+      <p className={styles.currency}>
+        {combinedBudget ? 'Category totals are not yet available.' : 'Paid costs are shown as annual amounts in USD.'}
+      </p>
     </section>
   );
 }
@@ -363,7 +391,7 @@ export function DonatePage() {
   }
 
   const hasWhereFundsGo = whereFundsGoItems.length > 0;
-  const donateAction = enabledMethods.length > 0 && (
+  const donateAction = donationMethods.length > 0 && (
     <a className={styles.donate} href="#support-methods">
       <Heart aria-hidden="true" /> Donate
     </a>
@@ -376,11 +404,11 @@ export function DonatePage() {
           <div className={styles.introCopy}>
             <p className={`${styles.eyebrow} ${styles.introKicker}`}>Community funded</p>
             <h1 id="support-title">
-              Keep Miyomi <em>alive.</em>
+              Keep Miyomi <em>free.</em>
             </h1>
             <p className={styles.introDescription}>
-              Miyomi is a free community library for apps, extensions, repositories, and guides.
-              Your support keeps it online and independent.
+              Found an app you love or a guide that saved you time? Your donation helps keep
+              Miyomi online, its listings up to date, and its library free for everyone.
             </p>
             {!showGoal && donateAction}
           </div>
@@ -424,7 +452,7 @@ export function DonatePage() {
                 <p className={styles.funded}>{progressPercent.toFixed(0)}% funded</p>
               </div>
             ) : (
-              <p className={styles.goalDescription}>The fundraising goal will be announced here.</p>
+              <p className={styles.goalDescription}>Thank you to everyone who’s chipped in.</p>
             )}
             {donateAction}
           </section>
@@ -434,7 +462,7 @@ export function DonatePage() {
           <p className={`${styles.eyebrow} ${styles.sectionKicker}`}>Transparency</p>
           <h2 id="transparency-title">Where your support goes</h2>
           <p className={styles.sectionDescription}>
-            Donations cover running costs and improvements to the library.
+            We share our estimated annual costs so you can see what it takes to run Miyomi.
           </p>
           <div className={`${styles.transparencyGrid}${hasWhereFundsGo ? ` ${styles.transparencyGridWithUses}` : ''}`}>
             <RunningCosts items={transparencyItems} />
@@ -458,7 +486,7 @@ export function DonatePage() {
 
         <section id="support-methods" className={styles.chapter} aria-labelledby="support-methods-title">
           <h2 id="support-methods-title" className={styles.methodHeading}><Heart aria-hidden="true" /> Choose how to give</h2>
-          <p className={styles.sectionDescription}>Miyomi is free for everyone. Give only if you’d like to.</p>
+          <p className={styles.sectionDescription}>If Miyomi has been useful to you, any amount helps. Pick the payment method that works for you.</p>
           {settingsLoading ? (
             <p className={styles.methodStatus} role="status">Loading support options…</p>
           ) : donationMethods.length > 0 ? (
@@ -497,7 +525,7 @@ export function DonatePage() {
               <div>
                 <h3>Already donated?</h3>
                 {useReceiptCopy && rewardMethod.description === 'Thank you for your support!'
-                  ? <p>Send your receipt so I can match your donation and verify your reward claim.</p>
+                  ? <p>Thank you for helping keep Miyomi going. Send me your receipt so I can match it to your donation and help you claim your reward.</p>
                   : rewardMethod.description && <p>{rewardMethod.description}</p>}
               </div>
               {rewardUrl ? (
@@ -544,15 +572,15 @@ export function DonatePage() {
           <div className={styles.faqList}>
             <details open>
               <summary>Do I need to donate to use Miyomi?</summary>
-              <p>No. Miyomi’s library is free to browse and donations are optional.</p>
+              <p>Everyone can browse Miyomi for free. Donations are always optional.</p>
             </details>
             <details>
               <summary>What does my donation pay for?</summary>
-              <p>Donations help keep the website online, maintain listings and guides, and cover unexpected costs. <a href="#transparency">See the cost breakdown</a>.</p>
+              <p>Donations help cover hosting, backend services, and the work of keeping listings and guides current. <a href="#transparency">See the cost breakdown</a>.</p>
             </details>
             <details>
               <summary>What payment options are available?</summary>
-              <p><a href="#support-methods">Choose how to give</a> lists the available options. Some open the payment provider directly. Others show details such as the address and network.</p>
+              <p>See the current options under <a href="#support-methods">Choose how to give</a>. Select a method to open its payment page or view its transfer details.</p>
             </details>
             <details>
               <summary>Can I use a different payment method?</summary>
@@ -570,7 +598,7 @@ export function DonatePage() {
             )}
             <details>
               <summary>How else can I support Miyomi?</summary>
-              <p>You can <a href="/contribute">submit an app, extension, or guide</a> to help keep the library useful.</p>
+              <p>Found something worth sharing? <a href="/contribute">Submit an app, extension, or guide</a> to the library.</p>
             </details>
           </div>
         </section>
@@ -581,9 +609,9 @@ export function DonatePage() {
           </div>
           <div>
             <p className={`${styles.eyebrow} ${styles.sectionKicker}`}>From the Miyomi team</p>
-            <h2 id="team-title">Thank you for keeping Miyomi going.</h2>
+            <h2 id="team-title">Thanks for being part of Miyomi.</h2>
             <p className={styles.sectionDescription}>
-              Miyomi started as a small project. Every submitted listing, guide, and donation helps this community library grow.
+              We’re grateful to everyone who shares an app, writes a guide, or helps cover a bill.
             </p>
           </div>
         </section>

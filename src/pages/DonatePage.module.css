@@ -16,11 +16,6 @@
   --support-action-hover: color-mix(in srgb, var(--support-action) 88%, var(--support-action-ink));
   --support-action-ink: var(--primary-foreground);
   --support-gradient: linear-gradient(90deg, var(--brand), var(--support-accent));
-  --support-slice-1: var(--brand);
-  --support-slice-2: color-mix(in srgb, var(--brand) 60%, var(--support-ink));
-  --support-slice-3: color-mix(in srgb, var(--brand) 45%, var(--support-surface));
-  --support-slice-4: color-mix(in srgb, var(--brand) 30%, var(--support-ink));
-  --support-slice-5: color-mix(in srgb, var(--brand) 68%, var(--support-surface));
 }
 
 .overview :is(h1, h2, h3, h4, p, dl, dd):not(:where(.originalSupporters *)) {
@@ -235,21 +230,32 @@
   border-radius: 1.1rem;
 }
 
-.costs { background: var(--support-surface); }
+.costs {
+  container: miyomi-costs / inline-size;
+  background: var(--support-surface);
+}
 
 .costBreakdown {
   display: grid;
-  grid-template-columns: minmax(6rem, .65fr) minmax(0, 1fr);
-  gap: clamp(.7rem, 1.6cqw, 1.25rem);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
   align-items: center;
   margin-block-start: 1.25rem;
+}
+
+@container miyomi-costs (min-width: 25rem) {
+  .costBreakdown {
+    grid-template-columns: minmax(7rem, .65fr) minmax(0, 1fr);
+    gap: 1.5rem;
+  }
 }
 
 .costChart {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(100%, 10rem);
+  justify-self: center;
+  width: min(100%, 8.75rem);
   aspect-ratio: 1;
 }
 
@@ -258,21 +264,14 @@
   inset: 0;
   border-radius: 50%;
   background: var(--support-track);
-}
-
-.costRing::after {
-  content: '';
-  position: absolute;
-  inset: 11.5%;
-  border-radius: 50%;
-  background: var(--support-surface);
+  mask-image: radial-gradient(farthest-side, transparent 80%, #000 81%);
 }
 
 .annualCost {
   position: relative;
   width: 74%;
-  color: var(--support-emphasis);
-  font-size: clamp(1.3rem, 2.9cqw, 2.2rem);
+  color: var(--support-ink);
+  font-size: clamp(1.65rem, 7cqw, 2.15rem);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.06em;
@@ -292,26 +291,55 @@
 
 .ledger > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .8fr);
-  gap: .4rem .6rem;
-  padding-block: .6rem;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: baseline;
+  gap: .18rem .65rem;
+  padding-block: .65rem;
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
 
 .ledger > div + div { border-block-start: 1px solid var(--support-border); }
-.ledger dt { display: flex; align-items: baseline; gap: .45rem; }
-.ledger dt,
-.currency { color: var(--support-muted); }
-.ledger dd { text-align: end; font-weight: 600; }
-.costCategories { margin-block-start: .35rem; color: var(--support-muted); font-size: .82rem; font-weight: 400; }
-.costCategories li + li { margin-block-start: .2rem; }
+.ledger dt { display: flex; align-items: baseline; gap: .5rem; font-weight: 650; }
+.ledger dd { text-align: end; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ledger .costDescription {
+  grid-column: 1 / -1;
+  padding-inline-start: 1.05rem;
+  color: var(--support-muted);
+  font-size: .78rem;
+  font-weight: 400;
+  text-align: start;
+}
+.otherCosts {
+  margin-block-start: .8rem;
+  padding-block-start: .35rem;
+  border-block-start: 1px solid var(--support-border);
+}
+.otherCosts dt { color: var(--support-muted); font-weight: 500; }
+.otherCosts .costDescription { padding-inline-start: 0; }
+.otherCosts .domainRow { align-items: center; }
+.domainRow dt,
+.domainRow dd { display: grid; gap: .15rem; }
+.domainRow dt { color: var(--support-ink); font-weight: 650; }
+.domainRow dd { justify-items: end; }
+.domainRow small {
+  color: var(--support-muted);
+  font-size: .75rem;
+  font-weight: 400;
+}
+.domainStatus {
+  padding: .14rem .5rem;
+  border: 1px solid var(--support-card-border);
+  border-radius: 999px;
+  background: var(--support-card-start);
+  color: var(--support-emphasis);
+  font-size: .72rem;
+}
 .costSwatch {
-  width: .6rem;
-  height: .6rem;
+  width: .55rem;
+  height: .55rem;
   flex: none;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--support-muted);
+  border-radius: .17rem;
 }
 .overview .currency, .overview .updated { margin-block-start: .9rem; color: var(--support-muted); font-size: .8125rem; }
 
@@ -506,7 +534,6 @@
 
 @container miyomi-support (max-width: 48rem) {
   .transparencyGridWithUses { grid-template-columns: minmax(0, 1fr); }
-  .costBreakdown { grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); }
 }
 
 @container miyomi-support (max-width: 41rem) {
@@ -526,8 +553,5 @@
   .fundraiser,
   .costs,
   .uses { padding: 1.15rem; }
-  .costBreakdown { grid-template-columns: minmax(0, 1fr); }
-  .costChart { justify-self: center; width: 8rem; }
-  .annualCost { font-size: 1.65rem; }
   .team { grid-template-columns: minmax(0, 1fr); }
 }

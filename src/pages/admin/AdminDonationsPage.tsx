@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { AdminFormField, AdminInput, AdminTextarea, AdminButton, StatusBadge, EmptyState } from '@/components/admin/AdminFormElements';
 import { toast } from 'sonner';
 import { useResourceAccess } from '@/hooks/useAdmin';
+import type { TransparencyItem } from '@/types/donations';
 
 /* ─── types ─── */
 interface DonationRow {
@@ -25,7 +26,6 @@ interface PaymentMethodItem {
   id: string; label: string; description: string; url: string; enabled: boolean; iconHint: string;
   type?: 'link' | 'details'; details?: PaymentMethodDetails;
 }
-interface TransparencyItem { label: string; value: string; }
 interface DisplaySettings { showDonationAmounts: boolean; showGoal: boolean; transparencyLastUpdated: string; }
 interface CurrencyItem { code: string; name: string; symbol: string; rate: number; isPrimary: boolean; }
 
@@ -498,6 +498,9 @@ export function AdminDonationsPage() {
             <h2 className="font-semibold" style={{ color: 'var(--text-primary)' }}>Transparency Items</h2>
             <AdminButton onClick={openTransCreate} disabled={!canWrite} title={writeTitle}><Plus className="w-4 h-4" /> Add</AdminButton>
           </div>
+          <p className="mb-4 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Use one line per cost category. Remove the combined amount when splitting it into separate costs so the total stays accurate.
+          </p>
           {transparency.length === 0 ? (
             <EmptyState icon={Eye} title="No items" description="Add transparency line items" />
           ) : (
@@ -514,8 +517,9 @@ export function AdminDonationsPage() {
           )}
           <AdminModal open={transModalOpen} onClose={() => setTransModalOpen(false)} title={editTransIdx !== null ? 'Edit Item' : 'Add Item'}>
             <div className="space-y-4">
-              <AdminFormField label="Label" required><AdminInput value={transForm.label} onChange={e => setTransForm(f => ({ ...f, label: e.target.value }))} placeholder="Hosting & Infrastructure" /></AdminFormField>
+              <AdminFormField label="Label" required><AdminInput value={transForm.label} onChange={e => setTransForm(f => ({ ...f, label: e.target.value }))} placeholder="Maintenance & miscellaneous" /></AdminFormField>
               <AdminFormField label="Value" required><AdminInput value={transForm.value} onChange={e => setTransForm(f => ({ ...f, value: e.target.value }))} placeholder="$25/month" /></AdminFormField>
+              <AdminFormField label="Public description"><AdminInput value={transForm.description ?? ''} onChange={e => setTransForm(f => ({ ...f, description: e.target.value }))} placeholder="Optional context or prepaid coverage dates" /></AdminFormField>
               <div className="flex justify-end gap-2 pt-2">
                 <AdminButton variant="secondary" onClick={() => setTransModalOpen(false)}>Cancel</AdminButton>
                 <AdminButton onClick={saveTrans} disabled={!canWrite || !transForm.label || !transForm.value} title={writeTitle}>Save</AdminButton>

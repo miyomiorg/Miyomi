@@ -29,6 +29,7 @@ export interface PaymentMethod {
 export interface TransparencyItem {
   label: string;
   value: string;
+  description?: string;
 }
 
 export interface SupporterLeaderboardItem {
