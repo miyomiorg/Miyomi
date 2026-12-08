@@ -23,7 +23,7 @@ export async function uploadArticleImage(file: File, extension: string, key: str
   const response = await transport(endpoint.toString(), {
     method: 'POST',
     body: form,
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error('Provider request failed');

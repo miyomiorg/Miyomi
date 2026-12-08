@@ -43,7 +43,7 @@ describe('article image upload', () => {
       expect(new URL(endpoint).origin).toBe('https://api.imgbb.com');
       expect(new URL(endpoint).searchParams.get('key')).toBe(key);
       expect(init.method).toBe('POST');
-      expect(init.redirect).toBe('error');
+      expect(init.redirect).toBe('manual');
       const file = (init.body as FormData).get('image') as File;
       expect(file.name).toMatch(/^miyomi-.*\.png$/);
       expect(file.name).not.toContain('personal-name');
