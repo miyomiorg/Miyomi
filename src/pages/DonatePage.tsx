@@ -29,6 +29,12 @@ const DISCORD_URL = 'https://discord.gg/hfYtH9hrRm';
 const REWARD_METHOD_ID = 'contact_team';
 const RECEIPT_DESCRIPTION = 'Send me your donation receipt';
 const RECEIPT_INSTRUCTIONS = 'I handle reward claims personally. Send me your donation receipt in a Discord DM or by email, with the payment method and amount visible. That helps me match your donation, especially if you paid through PayPal or GCash.';
+const LEGACY_RECEIPT_INSTRUCTIONS = 'Thank you so much for supporting miyomi.app! Your generosity keeps everything running and growing. Once your donation is complete, please reach out to us on Discord or send us an email with your transaction receipt or confirmation details. As a token of our appreciation, we will verify your support and deliver your exclusive supporter gift right away!';
+
+function usesLegacyReceiptInstructions(method: PaymentMethod) {
+  return method.id === REWARD_METHOD_ID &&
+    method.details?.instructions?.replace(/\s+/g, ' ').trim() === LEGACY_RECEIPT_INSTRUCTIONS;
+}
 
 function webUrl(value?: string) {
   try {
@@ -38,30 +44,6 @@ function webUrl(value?: string) {
     return undefined;
   }
 }
-
-/* ───── brand colors per payment provider ───── */
-const BRAND_COLORS: Record<string, { bg: string; accent: string; text: string }> = {
-  bkash: { bg: '#E2136E', accent: '#C70D5A', text: '#fff' },
-  nagad: { bg: '#F6921E', accent: '#E07D0D', text: '#fff' },
-  rocket: { bg: '#8B2F8B', accent: '#722778', text: '#fff' },
-  upay: { bg: '#00A651', accent: '#008C44', text: '#fff' },
-  upi: { bg: '#5F259F', accent: '#4A1D7D', text: '#fff' },
-  paytm: { bg: '#00BAF2', accent: '#0098C8', text: '#fff' },
-  gcash: { bg: '#007DFE', accent: '#0065CC', text: '#fff' },
-  maya: { bg: '#2BC44D', accent: '#22A33E', text: '#fff' },
-  grabpay: { bg: '#00B14F', accent: '#008D3F', text: '#fff' },
-  dana: { bg: '#118EEA', accent: '#0D73BF', text: '#fff' },
-  gopay: { bg: '#00AED6', accent: '#008EB0', text: '#fff' },
-  paypal: { bg: '#003087', accent: '#002266', text: '#fff' },
-  binance: { bg: '#b87d03', accent: '#8a5d00', text: '#fff' },
-  bitcoin: { bg: '#F7931A', accent: '#D97F15', text: '#fff' },
-  ethereum: { bg: '#627EEA', accent: '#4A65CC', text: '#fff' },
-  usdt: { bg: '#26A17B', accent: '#1E8264', text: '#fff' },
-  wise: { bg: '#9FE870', accent: '#7CC755', text: '#1A1A2E' },
-  bank: { bg: '#1A1A2E', accent: '#111122', text: '#fff' },
-  contact: { bg: '#6C5CE7', accent: '#5A4BD1', text: '#fff' },
-  razorpay: { bg: '#0B6CBB', accent: '#085699', text: '#fff' },
-};
 
 /* ───── helper: pick icon by hint ───── */
 function PaymentIcon({ hint }: { hint: PaymentMethod['iconHint'] }) {
@@ -134,12 +116,12 @@ function CopyableField({ label, value, icon: Icon }: { label: string; value: str
 /* ───── Payment Detail Modal ───── */
 function PaymentDetailModal({ method, onClose, onRestoreFocus }: { method: PaymentMethod | null; onClose: () => void; onRestoreFocus: () => void }) {
   const hint = method?.iconHint?.toLowerCase() ?? '';
-  const brand = BRAND_COLORS[hint];
   const details = method?.details;
-  const isReward = method?.id === REWARD_METHOD_ID;
-  const instructions = isReward ? RECEIPT_INSTRUCTIONS : details?.instructions;
+  const useReceiptCopy = method && usesLegacyReceiptInstructions(method);
+  const instructions = useReceiptCopy ? RECEIPT_INSTRUCTIONS : details?.instructions;
   const externalUrl = webUrl(method?.url);
   const qrUrl = webUrl(details?.qrCodeUrl);
+  const linksToDiscord = externalUrl && /^https?:\/\/(?:www\.)?discord(?:\.gg|\.com)\//i.test(externalUrl);
 
   return (
     <Dialog.Root open={Boolean(method)} onOpenChange={open => { if (!open) onClose(); }}>
@@ -157,28 +139,22 @@ function PaymentDetailModal({ method, onClose, onRestoreFocus }: { method: Payme
           >
             {/* Branded Header */}
             <div
-              className="relative px-6 py-5 flex items-center gap-4 flex-shrink-0"
-              style={{
-                background: brand
-                  ? `linear-gradient(135deg, ${brand.bg}, ${brand.accent})`
-                  : 'linear-gradient(135deg, var(--brand), var(--chart-3))',
-              }}
+              className={`${styles.paymentDialogHeader} relative px-6 py-5 flex items-center gap-4 flex-shrink-0`}
             >
               <div
                 className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ background: 'rgba(255,255,255,0.2)' }}
+                style={{ background: 'var(--bg-surface)' }}
               >
                 <PaymentIcon hint={hint} />
               </div>
-              <div style={{ color: brand?.text || '#fff' }}>
+              <div>
                 <Dialog.Title className="text-lg font-bold font-['Poppins',sans-serif]">{method.label}</Dialog.Title>
-                <p className="text-sm opacity-80">{isReward ? RECEIPT_DESCRIPTION : method.description}</p>
+                <p className="text-sm opacity-80">{useReceiptCopy && method.description === 'Thank you for your support!' ? RECEIPT_DESCRIPTION : method.description}</p>
               </div>
               <Dialog.Close
                 type="button"
                 aria-label="Close payment details"
-                className="absolute top-3 right-3 p-1.5 rounded-lg hover:bg-white/20 transition-colors"
-                style={{ color: brand?.text || '#fff' }}
+                className="absolute top-3 right-3 p-1.5 rounded-lg hover:bg-[var(--bg-surface)] transition-colors"
               >
                 <X className="w-5 h-5" />
               </Dialog.Close>
@@ -226,14 +202,10 @@ function PaymentDetailModal({ method, onClose, onRestoreFocus }: { method: Payme
                   href={externalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 w-full mt-4 py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90"
-                  style={{
-                    background: brand ? brand.bg : 'var(--brand)',
-                    color: brand?.text || '#fff',
-                  }}
+                  className={`${styles.paymentDialogLink} flex items-center justify-center gap-2 w-full mt-4 py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90`}
                 >
                   <ExternalLink className="w-4 h-4" />
-                  {isReward ? 'Open Discord' : `Open ${method.label}`}
+                  {linksToDiscord ? 'Open Discord' : `Open ${method.label}`}
                 </a>
               )}
             </div>
@@ -378,14 +350,12 @@ export function DonatePage() {
     return 0;
   });
   const rewardMethod = enabledMethods.find(method => method.id === REWARD_METHOD_ID);
+  const rewardUrl = rewardMethod?.type === 'link' ? webUrl(rewardMethod.url) : undefined;
+  const useReceiptCopy = rewardMethod && !rewardUrl && usesLegacyReceiptInstructions(rewardMethod);
   const donationMethods = enabledMethods.filter(method => method.id !== REWARD_METHOD_ID).map(method => ({
     method,
     externalUrl: method.type === 'link' ? webUrl(method.url) : undefined,
   }));
-  const paymentGroups = [
-    { label: 'Online payments', className: styles.directMethods, entries: donationMethods.filter(entry => entry.externalUrl) },
-    { label: 'Other payment methods', className: styles.detailsMethods, entries: donationMethods.filter(entry => !entry.externalUrl) },
-  ];
 
   function openPaymentDetails(method: PaymentMethod, trigger: HTMLButtonElement) {
     methodTrigger.current = trigger;
@@ -415,7 +385,9 @@ export function DonatePage() {
             {!showGoal && donateAction}
           </div>
           <div className={styles.introArt} aria-hidden="true">
-            <img src="/miyomi-kanji-art.webp" width={880} height={880} alt="" />
+            <div className={styles.kanjiMark}>
+              <img src="/miyomi-kanji-art.webp" width={880} height={880} alt="" />
+            </div>
           </div>
         </section>
 
@@ -490,39 +462,30 @@ export function DonatePage() {
           {settingsLoading ? (
             <p className={styles.methodStatus} role="status">Loading support options…</p>
           ) : donationMethods.length > 0 ? (
-            <div className={styles.paymentGroups}>
-              {paymentGroups.filter(group => group.entries.length > 0).map(group => (
-                <ul key={group.label} className={`${styles.methods} ${group.className}`} aria-label={group.label}>
-                  {group.entries.map(({ method, externalUrl }) => {
-                    const hint = method.iconHint?.toLowerCase() ?? '';
-                    const brand = BRAND_COLORS[hint];
-                    const content = (
-                      <>
-                        <span className={styles.methodIcon} style={{ color: brand?.bg }} aria-hidden="true">
-                          <PaymentIcon hint={hint} />
-                        </span>
-                        <span className={styles.methodText}>
-                          <strong>{method.label}</strong>
-                          {method.description && <span>{method.description}</span>}
-                        </span>
-                      </>
-                    );
-                    return (
-                      <li key={method.id}>
-                        {externalUrl ? (
-                          <a className={styles.method} href={externalUrl} target="_blank" rel="noopener noreferrer">
-                            {content}
-                            <span className={styles.methodAction} aria-hidden="true">Open {method.label}</span>
-                          </a>
-                        ) : (
-                          <button className={styles.method} type="button" aria-haspopup="dialog" onClick={event => openPaymentDetails(method, event.currentTarget)}>{content}</button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ))}
-            </div>
+            <ul className={styles.methods} aria-label="Payment methods">
+              {donationMethods.map(({ method, externalUrl }) => {
+                const content = (
+                  <>
+                    <span className={styles.methodIcon} aria-hidden="true">
+                      <PaymentIcon hint={method.iconHint?.toLowerCase() ?? ''} />
+                    </span>
+                    <span className={styles.methodText}>
+                      <strong>{method.label}</strong>
+                      {method.description && <span>{method.description}</span>}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={method.id}>
+                    {externalUrl ? (
+                      <a className={styles.method} href={externalUrl} target="_blank" rel="noopener noreferrer">{content}</a>
+                    ) : (
+                      <button className={styles.method} type="button" aria-haspopup="dialog" onClick={event => openPaymentDetails(method, event.currentTarget)}>{content}</button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
             <p className={styles.methodStatus}>Support options are currently unavailable.</p>
           )}
@@ -533,11 +496,17 @@ export function DonatePage() {
             <aside className={styles.rewardCard}>
               <div>
                 <h3>Already donated?</h3>
-                <p>Send your receipt so I can match your donation and verify your reward claim.</p>
+                {useReceiptCopy && rewardMethod.description === 'Thank you for your support!'
+                  ? <p>Send your receipt so I can match your donation and verify your reward claim.</p>
+                  : rewardMethod.description && <p>{rewardMethod.description}</p>}
               </div>
-              <button className={styles.donate} type="button" aria-haspopup="dialog" onClick={event => openPaymentDetails(rewardMethod, event.currentTarget)}>
-                <Gift aria-hidden="true" /> {rewardMethod.label}
-              </button>
+              {rewardUrl ? (
+                <a className={styles.donate} href={rewardUrl} target="_blank" rel="noopener noreferrer"><Gift aria-hidden="true" /> {rewardMethod.label}</a>
+              ) : (
+                <button className={styles.donate} type="button" aria-haspopup="dialog" onClick={event => openPaymentDetails(rewardMethod, event.currentTarget)}>
+                  <Gift aria-hidden="true" /> {rewardMethod.label}
+                </button>
+              )}
             </aside>
           )}
         </section>
@@ -592,7 +561,11 @@ export function DonatePage() {
             {rewardMethod && (
               <details>
                 <summary>How do I claim my donor reward?</summary>
-                <p>Open <strong>Claim Your Reward</strong> under <a href="#support-methods">Choose how to give</a> and send me your receipt in a Discord DM or by email. Make sure the payment method and amount are visible so I can match your donation, especially if you paid through PayPal or GCash.</p>
+                {useReceiptCopy ? (
+                  <p>Open <strong>{rewardMethod.label}</strong> under <a href="#support-methods">Choose how to give</a> and send me your receipt in a Discord DM or by email. Make sure the payment method and amount are visible so I can match your donation, especially if you paid through PayPal or GCash.</p>
+                ) : (
+                  <p>Open <strong>{rewardMethod.label}</strong> under <a href="#support-methods">Choose how to give</a> for the current instructions.</p>
+                )}
               </details>
             )}
             <details>
