@@ -394,8 +394,7 @@ export function AdminBlogPostEditorPage() {
                                 />
                                 {canWrite && <div className="mt-2">
                                     <AdminArticleImageUpload label="Upload thumbnail" onUploaded={({ url, alt }) => {
-                                        setForm(prev => ({ ...prev, thumbnail_url: url, thumbnail_alt: alt,
-                                            og_image_url: prev.og_image_url || url }));
+                                        setForm(prev => ({ ...prev, thumbnail_url: url, thumbnail_alt: alt }));
                                         return true;
                                     }} />
                                 </div>}

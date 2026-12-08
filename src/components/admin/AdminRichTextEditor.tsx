@@ -565,8 +565,8 @@ export function AdminRichTextEditor({
                 setShowHighlightPicker={setShowHighlightPicker}
             />}
 
-            {allowArticleUploads && mode !== 'preview' && (
-                <div className="border-b border-[var(--divider)] p-3">
+            {allowArticleUploads && (
+                <div hidden={mode === 'preview'} className="border-b border-[var(--divider)] p-3">
                     <AdminArticleImageUpload label="Upload article image" onUploaded={insertUploadedImage} />
                 </div>
             )}
