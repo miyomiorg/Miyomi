@@ -78,6 +78,7 @@ export const http = {
   get: <T>(path: string, options?: { preserveKeys?: boolean }) => request<T>(path, undefined, options?.preserveKeys),
   post: <T>(path: string, body?: unknown, options?: { preserveKeys?: boolean }) =>
     request<T>(path, jsonInit('POST', body), options?.preserveKeys),
+  postForm: <T>(path: string, form: FormData) => request<T>(path, { method: 'POST', body: form }),
   put: <T>(path: string, body?: unknown, options?: { preserveKeys?: boolean }) =>
     request<T>(path, jsonInit('PUT', body), options?.preserveKeys),
   patch: <T>(path: string, body?: unknown, options?: { preserveKeys?: boolean }) =>

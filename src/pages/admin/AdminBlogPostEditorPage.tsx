@@ -6,6 +6,7 @@ import { invalidateTableCache } from '@/hooks/useAdminCache';
 import { useResourceAccess } from '@/hooks/useAdmin';
 import { ApiError } from '@/services/api/http';
 import { AdminRichTextEditor } from '@/components/admin/AdminRichTextEditor';
+import { AdminArticleImageUpload } from '@/components/admin/AdminArticleImageUpload';
 import { AdminInput, AdminButton, AdminSelect, AdminTextarea, AdminFormField, Label, AdminToggle } from '@/components/admin/AdminFormElements';
 import { ArrowLeft, Save, AlertCircle, Trash2, Globe, FileText, Check, Plus, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
@@ -302,6 +303,7 @@ export function AdminBlogPostEditorPage() {
                                         value={form.content}
                                         onChange={(html) => setForm(prev => ({...prev, content: html}))}
                                         placeholder="Write your post content here..."
+                                        allowArticleUploads={canWrite}
                                     />
                                 </div>
                             </div>
@@ -390,6 +392,12 @@ export function AdminBlogPostEditorPage() {
                                     onChange={(e) => setForm(prev => ({...prev, thumbnail_url: e.target.value}))}
                                     placeholder="https://..." 
                                 />
+                                {canWrite && <div className="mt-2">
+                                    <AdminArticleImageUpload label="Upload thumbnail" onUploaded={({ url, alt }) => {
+                                        setForm(prev => ({ ...prev, thumbnail_url: url, thumbnail_alt: alt }));
+                                        return true;
+                                    }} />
+                                </div>}
                             </AdminFormField>
                         </div>
                     </div>
