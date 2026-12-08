@@ -1,83 +1,46 @@
-<div align="center">
-  
-<img width="250" alt="Miyomi" src="public/logo-lg.png" />
+# Miyomi
 
-# [Miyomi](https://miyomi.app/)
+Miyomi is a community-maintained directory of apps, extensions, and guides for manga, anime, and light novels. Find an app for your device, see which extensions it supports, and follow a guide to get started.
 
-[![Live Site](https://img.shields.io/badge/Live-Miyomi.app-blue)](https://miyomi.app/)
-[![License](https://img.shields.io/github/license/miyomiorg/Miyomi)](/LICENSE)
-[![Stars](https://img.shields.io/github/stars/miyomiorg%2FMiyomi)](https://github.com/miyomiorg/Miyomi/stargazers)
+[Browse apps](https://miyomi.app/software) · [Find extensions](https://miyomi.app/extensions) · [Read guides](https://miyomi.app/guides)
 
-[![Discord](https://img.shields.io/discord/1239848981836595281?logo=Discord&logoColor=white&label=%20&color=5865F2)](https://discord.gg/hfYtH9hrRm)
-[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?logo=telegram&logoColor=white)](https://t.me/iitachiyomi)
+## What you’ll find
 
-Community-maintained directory of manga, anime, and light novel apps, extensions, and more.
+- **Apps** with platform and content information, project links, and downloads from the listed developers.
+- **Extensions and repositories** with compatibility details and installation links where available.
+- **Guides** for installing software, adding sources, and setting up supported apps.
 
-[Disclaimer](#disclaimer) • [Contributing](#contributing) • [Changelog](CHANGELOG.md)
+Miyomi indexes third-party projects. Their developers maintain and publish the software. Check the upstream project before downloading, and use **Feedback** on the site to report a listing. [Directory notice](https://miyomi.app/about#disclaimer)
 
-</div>
+## Contribute
 
-> [!NOTE]
-> Miyomi is in public preview. The directory's features, UI, and structure are actively changing based on community feedback.
+Use the [contribution form](https://miyomi.app/contribute) to suggest an app or extension. Include a link to the original project and a short description. To improve an existing listing, use the edit option on its page. You can also [submit a guide](https://miyomi.app/submit-guide).
 
----
+For a site bug or feature request, [open a GitHub issue](https://github.com/miyomiorg/Miyomi/issues/new/choose). Include steps to reproduce a bug or describe what you were trying to do. For code contributions, see the [contributor guide](CONTRIBUTING.md).
 
-## Overview
-Finding the right app or extension when they're scattered across different platforms is a pain. Miyomi pulls them into one searchable place.
-- **Software**: Mobile and desktop apps for reading manga and light novels or watching anime
-- **Extensions**: Plugins, add-ons, and sources compatible with popular apps like Tachiyomi, Aniyomi, Dantotsu, their variants and more
-- **Guides**: Community-written setup and usage guides *(work in progress — contributions welcome)*
-- Other Resources like FAQs, links to their socials, etc.
+## Development
 
-The directory grows almost entirely through community input. If you spot something missing, outdated, or broken, please submit a request.
+Miyomi uses React, TypeScript, and Vite for the frontend. A Hono app on Cloudflare Workers serves the API, public pages, and static assets. The database is Cloudflare D1, managed with Drizzle.
 
-## Tech Stack
-- **Frontend** — React + TypeScript + Vite (Tailwind CSS, Radix UI, TipTap, Recharts, Motion)
-- **Backend** — Cloudflare Workers (Hono): one Worker serves the API, SEO-rendered pages, and static assets
-- **Database** — Cloudflare D1 (SQLite) via Drizzle ORM
-- **Security** — admin password + mandatory TOTP two-factor auth, Turnstile on public write forms
-- **Analytics** — Cloudflare GraphQL zone analytics in the admin dashboard
-- **PWA** — installable on mobile & desktop (manifest + service worker + offline shell)
+Local development requires Node.js 22.18 or later. Clone the repository, install dependencies, and apply the local database migrations.
 
-Full local setup, architecture, and deployment: see [DEVELOPERS.md](/DEVELOPERS.md).
+```sh
+git clone https://github.com/miyomiorg/Miyomi.git
+cd Miyomi
+npm ci
+npm run d1:migrate:local
+```
 
-## Contributing
-### Submit an entry or report an issue
-If you find a broken link, an outdated reference, or want to submit a new entry:
-- Use the [Contribute page](https://miyomi.app/contribute) on the website.
-- Or open a [GitHub issue](/Miyomi/issues) with all relevant details.
+Start the Worker with `npm run dev:worker` and the frontend with `npm run dev` in a second terminal. The frontend runs at `http://localhost:8080`.
 
-### Development
-Looking to contribute to the codebase, improve the UI, or work on the project's infrastructure? See [DEVELOPERS.md](/DEVELOPERS.md).
+See [DEVELOPERS.md](DEVELOPERS.md) for configuration, sample data, tests, and deployment. Changes to Miyomi are recorded in the [changelog](CHANGELOG.md).
 
-## Disclaimer
-Submissions are manually reviewed before going live, but **Miyomi cannot guarantee the long-term safety, stability, or legality of any third-party software**. Installing software from the internet carries inherent risk — always download from verified sources.
+## License and branding
 
-Miyomi operates strictly as a directory:
-- We do not host, distribute, or modify any copyrighted content
-- We are not affiliated with any third-party developers or companies referenced here
-- All external links are for informational purposes only; users are responsible for verifying legality and safety in their region
+The source code is available under the [GNU Affero General Public License v3.0](LICENSE).
 
-_If something indexed here infringes copyright or should not be listed, please [let us know](/issues)._
+The Miyomi name, logos, and official branding identify the project. Use a distinct name and branding for a public fork or independently hosted version. Contact the Miyomi team for permission to use the official branding.
 
-## License & Trademark
+## Community and support
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for the full terms.
-
-### Brand & Trademark Policy
-The name **Miyomi**, our logos, and related visual assets are reserved assets of the **Miyomi Team**. 
-* You **may** fork, modify, and host this code in accordance with the AGPLv3.
-* You **may NOT** use the name "Miyomi" or our official branding for your hosted deployment, public clones, or commercial forks without explicit permission. Modified versions must be clearly rebranded under a completely different name.
-
-
-## Support the Project 💖
-
-If you find the directory useful, consider contributing to help cover ongoing hosting and operational expenses.
-
-<div align="center">
-
-[![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=fff)](https://www.paypal.com/paypalme/sarlotte01)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-F16061?logo=ko-fi&logoColor=white)](https://ko-fi.com/miyomi)
-[![More Options](https://img.shields.io/badge/Other_Methods-EA4AAA?logo=github-sponsors&logoColor=white&style=flat-square)](https://miyomi.app/donate)
-
-</div>
+Join the conversation on [Discord](https://discord.gg/hfYtH9hrRm) or [Telegram](https://t.me/iitachiyomi). If Miyomi has helped you, [a donation](https://miyomi.app/donate) helps keep the directory online and up to date.
