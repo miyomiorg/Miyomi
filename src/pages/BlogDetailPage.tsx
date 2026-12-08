@@ -244,7 +244,7 @@ export function BlogDetailPage({ onNavigate }: { onNavigate?: (path: string) => 
                     {/* Content (Removed box wrapping) */}
                     <div
                         ref={contentRef}
-                        className="guide-content prose max-w-none text-[var(--text-secondary)] mb-12"
+                        className="guide-content prose theme-prose max-w-none min-w-0 mb-12"
                         dangerouslySetInnerHTML={{ __html: finalHtml }}
                     />
 

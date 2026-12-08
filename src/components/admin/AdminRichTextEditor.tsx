@@ -202,7 +202,7 @@ const EditorTextarea = React.forwardRef<HTMLTextAreaElement, {
 
 const PreviewPane = ({ previewHtml, className: cls = '' }: { previewHtml: string; className?: string }) => (
     <div
-        className={`prose prose-invert max-w-none p-6 prose-headings:font-['Poppins',sans-serif] prose-p:font-['Inter',sans-serif] prose-a:text-[var(--brand)] prose-img:rounded-xl prose-img:shadow-lg prose-headings:text-[var(--text-primary)] prose-p:text-[var(--text-secondary)] prose-strong:text-[var(--text-primary)] prose-code:text-[var(--brand)] prose-code:bg-[var(--chip-bg)] prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-xs prose-pre:bg-[var(--bg-elev-1)] prose-pre:border prose-pre:border-[var(--divider)] prose-pre:rounded-xl prose-blockquote:border-l-[var(--brand)] prose-blockquote:bg-[var(--chip-bg)] prose-blockquote:rounded-r-lg prose-blockquote:py-1 prose-blockquote:px-4 prose-hr:border-[var(--divider)] prose-ul:list-disc prose-ol:list-decimal prose-ul:pl-4 prose-ol:pl-4 prose-li:my-0.5 prose-li:text-[var(--text-secondary)] ${cls}`}
+        className={`guide-content prose theme-prose max-w-none p-6 ${cls}`}
         style={{ color: 'var(--text-primary)' }}
         dangerouslySetInnerHTML={{ __html: previewHtml || '<p style="color:var(--text-secondary);opacity:0.5">Preview will appear here...</p>' }}
     />
@@ -350,10 +350,8 @@ export function AdminRichTextEditor({
     value, onChange, className = '', placeholder: ph,
 }: AdminRichTextEditorProps) {
 
-    const isAdvanced = useMemo(() => detectAdvancedHtml(value), []);
-    const [mode, setMode] = useState<EditorMode>(() => {
-        return 'visual';
-    });
+    const isAdvanced = detectAdvancedHtml(value);
+    const [mode, setMode] = useState<EditorMode>(() => isAdvanced ? 'html' : 'visual');
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [showColorPicker, setShowColorPicker] = useState(false);
     const [showHighlightPicker, setShowHighlightPicker] = useState(false);
@@ -402,7 +400,7 @@ export function AdminRichTextEditor({
             if (modeRef.current === 'visual') onChangeRef.current(editor.getHTML());
         },
         editorProps: {
-            attributes: { class: 'prose prose-invert max-w-none focus:outline-none min-h-[400px] p-5' },
+            attributes: { class: 'prose theme-prose max-w-none focus:outline-none min-h-[400px] p-5' },
         },
     });
 
@@ -489,7 +487,7 @@ export function AdminRichTextEditor({
                 .ProseMirror table { border-collapse: collapse; width: 100%; margin: 16px 0; }
                 .ProseMirror td, .ProseMirror th { border: 1px solid var(--divider, #333); padding: 8px 12px; text-align: left; min-width: 80px; }
                 .ProseMirror th { background: var(--bg-elev-2, #1a1a2e); font-weight: 600; }
-                .ProseMirror .code-block { background: var(--bg-elev-1, #0d0d1a); border: 1px solid var(--divider, #333); border-radius: 8px; padding: 16px; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+                .ProseMirror .code-block { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
                 .ProseMirror [data-callout] { margin: 16px 0; }
                 .ProseMirror [data-container] { margin: 16px 0; }
                 .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--text-secondary); opacity: 0.4; float: left; pointer-events: none; height: 0; }
@@ -545,6 +543,10 @@ export function AdminRichTextEditor({
                 )}
                 {mode === 'html' && (
                     <div className="flex-1 h-full overflow-y-auto flex flex-col" style={{ background: 'var(--bg-elev-1)' }}>
+                        <p className="px-4 pt-3 text-xs text-[var(--text-secondary)]">
+                            Paste layout HTML here. Use <code>var(--text-primary)</code> for text and{' '}
+                            <code>var(--bg-elev-1)</code> for card backgrounds. To display a code sample, use Code Block in Visual mode.
+                        </p>
                         <EditorTextarea
                             ref={textareaRef}
                             value={value}
