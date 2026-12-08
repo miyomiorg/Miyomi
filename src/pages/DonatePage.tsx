@@ -20,6 +20,8 @@ import {
 import { m as motion } from 'motion/react';
 import { useDonations } from '../hooks/useDonations';
 import { useSupportersLeaderboard } from '../hooks/useSupportersLeaderboard';
+import { useThemeEngineContext } from '../hooks/useThemeEngine';
+import { useTheme } from '../components/ThemeProvider';
 import { SupportersLeaderboard } from '../components/supporters/SupportersLeaderboard';
 import { BackToTopButton } from '../components/BackToTopButton';
 import type { PaymentMethod, TransparencyItem } from '@/types/donations';
@@ -234,11 +236,24 @@ function parseAnnualCost(value: string): number | null {
 }
 
 function RunningCosts({ items }: { items: TransparencyItem[] }) {
+  const { theme } = useTheme();
+  const { activeTheme } = useThemeEngineContext();
+  const variables = activeTheme?.css_variables;
+  const modeVariables = variables?.[theme];
+  const palette = typeof modeVariables === 'object' ? modeVariables : variables;
+
   const costs = items.map(item => ({ ...item, amount: parseAnnualCost(item.value) }));
-  const paidCosts = costs.filter(({ amount }) => amount > 0).map((item, index) => ({
-    ...item,
-    color: `var(--chart-${index % 5 + 1}, var(--support-accent))`,
-  }));
+  const paidCosts = costs.filter(({ amount }) => amount > 0).map((item, index) => {
+    const slot = index % 5 + 1;
+    const token = `chart-${slot}`;
+    const customColor = palette?.[`--${token}`] ?? palette?.[token];
+    return {
+      ...item,
+      color: typeof customColor === 'string' && CSS.supports('color', customColor)
+        ? `var(--${token}, var(--support-chart-${slot}))`
+        : `var(--support-chart-${slot})`,
+    };
+  });
   const otherCosts = costs.filter(({ amount }) => amount === null || amount === 0);
   const total = paidCosts.reduce((sum, { amount }) => sum + amount, 0);
   const combinedBudget = paidCosts.length === 1 && /^website operations$/i.test(paidCosts[0].label.trim());
