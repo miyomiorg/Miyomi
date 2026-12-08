@@ -49,6 +49,7 @@ html {
 }
 
 :root {
+  color-scheme: light;
   --font-size: 16px;
   --bg-page: #FFFDFA;
   --bg-page-rgb: 255, 253, 250;
@@ -107,6 +108,7 @@ html {
 }
 
 .dark {
+  color-scheme: dark;
   --bg-page: #020617;
   --bg-page-rgb: 2, 6, 23;
   --bg-surface: #0F172A;
@@ -475,6 +477,43 @@ html {
 
 .text-shadow-sm {
   text-shadow: var(--text-shadow);
+}
+
+.theme-prose {
+  --tw-prose-body: var(--text-primary);
+  --tw-prose-headings: var(--text-primary);
+  --tw-prose-lead: var(--text-secondary);
+  --tw-prose-links: var(--brand);
+  --tw-prose-bold: var(--text-primary);
+  --tw-prose-counters: var(--text-secondary);
+  --tw-prose-bullets: var(--text-secondary);
+  --tw-prose-hr: var(--divider);
+  --tw-prose-quotes: var(--text-primary);
+  --tw-prose-quote-borders: var(--divider);
+  --tw-prose-captions: var(--text-secondary);
+  --tw-prose-kbd: var(--text-primary);
+  --tw-prose-code: var(--text-primary);
+  --tw-prose-pre-code: var(--text-primary);
+  --tw-prose-pre-bg: var(--bg-elev-1);
+  --tw-prose-th-borders: var(--divider);
+  --tw-prose-td-borders: var(--divider);
+}
+
+.theme-prose :where(pre) {
+  overflow-x: auto;
+  border: 1px solid var(--divider);
+}
+
+.theme-prose :where(:not(pre) > code) {
+  background: var(--chip-bg);
+  border-radius: 0.25rem;
+  padding: 0.125em 0.3em;
+  overflow-wrap: anywhere;
+}
+
+.theme-prose :where(code)::before,
+.theme-prose :where(code)::after {
+  content: none;
 }
 
 /* ─── Guide CSS Classes ─── */

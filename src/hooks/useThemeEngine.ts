@@ -200,6 +200,7 @@ export function useThemeEngine(colorMode: 'light' | 'dark' = 'light'): ThemeEngi
     });
     const [isLoading, setIsLoading] = useState(true);
     const prevAppliedVarsRef = useRef<string[]>([]);
+    const prevThemeSlug = useRef<string | null>(null);
 
     const fetchThemes = useCallback(async () => {
         try {
@@ -240,14 +241,25 @@ export function useThemeEngine(colorMode: 'light' | 'dark' = 'light'): ThemeEngi
     useLayoutEffect(() => {
         const root = document.documentElement;
 
-        themes.forEach(t => root.classList.remove(t.slug));
-        FALLBACK_THEMES.forEach(t => root.classList.remove(t.slug));
+        // Let first-paint colors stand until the theme list arrives, unless
+        // the user has already switched away from the cached color mode.
+        if (isLoading && !themes.length && root.dataset.themeBootstrapMode === colorMode) return;
+        if (root.dataset.themeBootstrapKeys) {
+            const keys: string[] = JSON.parse(root.dataset.themeBootstrapKeys);
+            keys.forEach(key => root.style.removeProperty(key));
+            delete root.dataset.themeBootstrapKeys;
+            delete root.dataset.themeBootstrapMode;
+        }
+
+        if (prevThemeSlug.current) root.classList.remove(prevThemeSlug.current);
+        prevThemeSlug.current = null;
 
         prevAppliedVarsRef.current.forEach(key => root.style.removeProperty(key));
         prevAppliedVarsRef.current = [];
 
         if (activeTheme) {
             root.classList.add(activeTheme.slug);
+            prevThemeSlug.current = activeTheme.slug;
 
             if (activeTheme.css_variables) {
                 const vars = activeTheme.css_variables;
@@ -268,6 +280,8 @@ export function useThemeEngine(colorMode: 'light' | 'dark' = 'light'): ThemeEngi
                 localStorage.setItem(ACTIVE_THEME_KEY, activeTheme.slug);
                 if (activeTheme.css_variables) {
                     localStorage.setItem('miyomi-theme-cache', JSON.stringify(activeTheme.css_variables));
+                } else {
+                    localStorage.removeItem('miyomi-theme-cache');
                 }
             } catch { }
         } else {
@@ -276,7 +290,7 @@ export function useThemeEngine(colorMode: 'light' | 'dark' = 'light'): ThemeEngi
                 localStorage.removeItem('miyomi-theme-cache');
             } catch { }
         }
-    }, [activeTheme, themes, colorMode]);
+    }, [activeTheme, themes.length, colorMode, isLoading]);
 
     const activateTheme = useCallback(async (themeId: string) => {
         setIsLoading(true);
