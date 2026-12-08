@@ -233,6 +233,20 @@
 .costs {
   container: miyomi-costs / inline-size;
   background: var(--support-surface);
+  --support-chart-1: var(--support-accent);
+  --support-chart-2: color-mix(in srgb, var(--support-accent) 77%, var(--support-card-end));
+  --support-chart-3: color-mix(in srgb, var(--support-accent) 61%, var(--support-card-end));
+  --support-chart-4: color-mix(in srgb, var(--support-accent) 46%, var(--support-card-end));
+  --support-chart-5: color-mix(in srgb, var(--support-accent) 33%, var(--support-card-end));
+}
+
+@supports (color: oklch(from red l c h)) {
+  .costs {
+    --support-chart-2: oklch(from var(--support-accent) clamp(.36, calc(l - .15), .69) c calc(h + 35));
+    --support-chart-3: oklch(from var(--support-accent) clamp(.48, calc(l + .02), .81) c calc(h - 55));
+    --support-chart-4: oklch(from var(--support-accent) clamp(.28, calc(l - .25), .57) c calc(h + 75));
+    --support-chart-5: oklch(from var(--support-accent) clamp(.42, calc(l - .07), .75) calc(c * .7) calc(h - 92));
+  }
 }
 
 .costBreakdown {
