@@ -24,9 +24,9 @@ export function SupporterRow({ item, showAmounts, counter, className = '' }: Sup
       <SupporterRankBadge rank={item.rank ?? counter} />
       <SupporterAvatar name={item.display_name} size={36} />
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-baseline justify-between gap-2">
+        <div className="grid min-w-0 gap-0.5">
           <span
-            className="truncate font-['Poppins',sans-serif] text-[13px] font-semibold text-[var(--text-primary)] sm:text-sm"
+            className="break-words font-['Poppins',sans-serif] text-[13px] font-semibold text-[var(--text-primary)] sm:text-sm"
             title={item.display_name}
           >
             {item.display_name}
