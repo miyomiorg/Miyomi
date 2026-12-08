@@ -1,57 +1,83 @@
-<p align="center">
-  <a href="https://miyomi.app"><img src="public/logo-lg.png" width="180" alt="Miyomi home"></a>
-</p>
+<div align="center">
+  
+<img width="250" alt="Miyomi" src="public/logo-lg.png" />
 
-# Miyomi
+# [Miyomi](https://miyomi.app/)
 
-Miyomi is a community-maintained directory of apps, extensions, and setup guides for manga, anime, and light novels. Start with your device, find a reader or player, then check which sources it supports.
+[![Live Site](https://img.shields.io/badge/Live-Miyomi.app-blue)](https://miyomi.app/)
+[![License](https://img.shields.io/github/license/miyomiorg/Miyomi)](/LICENSE)
+[![Stars](https://img.shields.io/github/stars/miyomiorg%2FMiyomi)](https://github.com/miyomiorg/Miyomi/stargazers)
 
-[Browse Miyomi](https://miyomi.app) · [Join Discord](https://discord.gg/hfYtH9hrRm) · [Support Miyomi](https://miyomi.app/donate)
+[![Discord](https://img.shields.io/discord/1239848981836595281?logo=Discord&logoColor=white&label=%20&color=5865F2)](https://discord.gg/hfYtH9hrRm)
+[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?logo=telegram&logoColor=white)](https://t.me/iitachiyomi)
 
-## Explore the directory
+Community-maintained directory of manga, anime, and light novel apps, extensions, and more.
 
-| Section | What you’ll find |
-| --- | --- |
-| [Apps](https://miyomi.app/software) | Readers and players for mobile and desktop, with supported platforms, content types, and links to the original projects. |
-| [Extensions and repositories](https://miyomi.app/extensions) | Sources and add-ons for compatible apps, with repository links and installation instructions where available. |
-| [Guides](https://miyomi.app/guides) | Community walkthroughs for setting up an app, adding sources, or moving a library. |
-| [News and articles](https://miyomi.app/blog) | Coverage from the Miyomi team and updates on the directory. |
+[Disclaimer](#disclaimer) • [Contributing](#contributing) • [Changelog](CHANGELOG.md)
 
-Third-party developers maintain the software listed on Miyomi. Each listing points back to its project so you can check releases and installation instructions at the source. Use **Feedback** on the site to flag a broken link or report a concern. [Directory disclaimer](https://miyomi.app/about#disclaimer)
+</div>
 
-## Community and support
+> [!NOTE]
+> Miyomi is in public preview. The directory's features, UI, and structure are actively changing based on community feedback.
 
-Ask a setup question on [Discord](https://discord.gg/hfYtH9hrRm), join the community on [Telegram](https://t.me/iitachiyomi), or visit the [YouTube channel](https://www.youtube.com/@iitachiyomi).
+---
 
-If a guide saved you time or helped you discover a new reader, a donation helps cover the cost of keeping Miyomi online. The donation page shows the estimated running costs, funding progress, and available payment methods.
+## Overview
+Finding the right app or extension when they're scattered across different platforms is a pain. Miyomi pulls them into one searchable place.
+- **Software**: Mobile and desktop apps for reading manga and light novels or watching anime
+- **Extensions**: Plugins, add-ons, and sources compatible with popular apps like Tachiyomi, Aniyomi, Dantotsu, their variants and more
+- **Guides**: Community-written setup and usage guides *(work in progress — contributions welcome)*
+- Other Resources like FAQs, links to their socials, etc.
 
-[Donate via PayPal](https://www.paypal.me/sarlotte01) · [Support on Ko-fi](https://ko-fi.com/miyomi) · [See all ways to donate](https://miyomi.app/donate)
+The directory grows almost entirely through community input. If you spot something missing, outdated, or broken, please submit a request.
 
-## Contribute
+## Tech Stack
+- **Frontend** — React + TypeScript + Vite (Tailwind CSS, Radix UI, TipTap, Recharts, Motion)
+- **Backend** — Cloudflare Workers (Hono): one Worker serves the API, SEO-rendered pages, and static assets
+- **Database** — Cloudflare D1 (SQLite) via Drizzle ORM
+- **Security** — admin password + mandatory TOTP two-factor auth, Turnstile on public write forms
+- **Analytics** — Cloudflare GraphQL zone analytics in the admin dashboard
+- **PWA** — installable on mobile & desktop (manifest + service worker + offline shell)
 
-- [Suggest an app or extension](https://miyomi.app/contribute). Include the original project link, supported platforms, and a short description.
-- To correct an existing listing, use the edit option on its page. To share a walkthrough, [submit a guide](https://miyomi.app/submit-guide).
-- [Open a GitHub issue](https://github.com/miyomiorg/Miyomi/issues/new/choose) for a site bug or feature request. For a code change, start with the [contributor guide](CONTRIBUTING.md).
+Full local setup, architecture, and deployment: see [DEVELOPERS.md](/DEVELOPERS.md).
 
-## How Miyomi runs
+## Contributing
+### Submit an entry or report an issue
+If you find a broken link, an outdated reference, or want to submit a new entry:
+- Use the [Contribute page](https://miyomi.app/contribute) on the website.
+- Or open a [GitHub issue](/Miyomi/issues) with all relevant details.
 
-The frontend uses React, TypeScript, and Vite. A Hono app on Cloudflare Workers serves the API, public pages, and static assets. Directory records live in Cloudflare D1 (SQLite), with Drizzle managing the schema. Miyomi also has an installable web app with an offline shell, and editorial tools behind two-factor authentication.
+### Development
+Looking to contribute to the codebase, improve the UI, or work on the project's infrastructure? See [DEVELOPERS.md](/DEVELOPERS.md).
 
-### Run locally
+## Disclaimer
+Submissions are manually reviewed before going live, but **Miyomi cannot guarantee the long-term safety, stability, or legality of any third-party software**. Installing software from the internet carries inherent risk — always download from verified sources.
 
-Use Node.js 22.18 or later. Install the dependencies and apply the migrations to your local database.
+Miyomi operates strictly as a directory:
+- We do not host, distribute, or modify any copyrighted content
+- We are not affiliated with any third-party developers or companies referenced here
+- All external links are for informational purposes only; users are responsible for verifying legality and safety in their region
 
-```sh
-git clone https://github.com/miyomiorg/Miyomi.git
-cd Miyomi
-npm ci
-npm run d1:migrate:local
-```
+_If something indexed here infringes copyright or should not be listed, please [let us know](/issues)._
 
-Run `npm run dev:worker` in one terminal and `npm run dev` in another. Open **http://localhost:8080**. The frontend forwards API requests to the local Worker.
+## License & Trademark
 
-The [developer guide](DEVELOPERS.md) covers sample data, admin setup, tests, and deployment. See the [changelog](CHANGELOG.md) for project history.
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for the full terms.
 
-## License and branding
+### Brand & Trademark Policy
+The name **Miyomi**, our logos, and related visual assets are reserved assets of the **Miyomi Team**. 
+* You **may** fork, modify, and host this code in accordance with the AGPLv3.
+* You **may NOT** use the name "Miyomi" or our official branding for your hosted deployment, public clones, or commercial forks without explicit permission. Modified versions must be clearly rebranded under a completely different name.
 
-The source code is available under the [GNU Affero General Public License v3.0](LICENSE). The Miyomi name and logos identify the official project. Use distinct branding for a public fork or independently hosted version, and contact the team before using Miyomi’s official branding.
+
+## Support the Project 💖
+
+If you find the directory useful, consider contributing to help cover ongoing hosting and operational expenses.
+
+<div align="center">
+
+[![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=fff)](https://www.paypal.com/paypalme/sarlotte01)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-F16061?logo=ko-fi&logoColor=white)](https://ko-fi.com/miyomi)
+[![More Options](https://img.shields.io/badge/Other_Methods-EA4AAA?logo=github-sponsors&logoColor=white&style=flat-square)](https://miyomi.app/donate)
+
+</div>
