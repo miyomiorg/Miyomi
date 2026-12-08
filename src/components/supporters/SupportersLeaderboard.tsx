@@ -36,13 +36,13 @@ function PodiumCard({ item, showAmounts }: { item: SupporterLeaderboardTopItem; 
 
   return (
     <div
-      className="flex h-full flex-col items-center rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] p-4 text-center shadow-[0_4px_14px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+      className="flex h-full min-w-0 flex-col items-center rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] px-1 py-3 text-center shadow-[0_4px_14px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] sm:p-4"
       style={medal ? { borderTopColor: medal.color, borderTopWidth: 2 } : undefined}
     >
       <SupporterRankBadge rank={item.rank} large />
       <SupporterAvatar name={item.display_name} size={56} className="mt-3" />
       <div
-        className="mt-3 w-full truncate font-['Poppins',sans-serif] text-sm font-semibold text-[var(--text-primary)]"
+        className="mt-3 w-full break-words font-['Poppins',sans-serif] text-xs font-semibold text-[var(--text-primary)] sm:text-sm"
         title={item.display_name}
       >
         {item.display_name}
@@ -84,11 +84,10 @@ export function SupportersLeaderboard({
   showAmounts,
 }: SupportersLeaderboardProps) {
   const hasAny = top.length > 0 || items.length > 0;
-  const mobileItems: SupporterLeaderboardItem[] = [...top, ...items];
   const podiumSlots = [
-    { item: top[1], className: 'md:col-start-1' },
-    { item: top[0], className: 'md:col-start-2 md:mb-4' },
-    { item: top[2], className: 'md:col-start-3' },
+    { item: top[1], className: 'col-start-1' },
+    { item: top[0], className: 'col-start-2 -translate-y-2 sm:-translate-y-4' },
+    { item: top[2], className: 'col-start-3' },
   ];
 
   return (
@@ -130,17 +129,19 @@ export function SupportersLeaderboard({
         </div>
       ) : (
         <>
-          <div className="hidden md:block">
-            <div className="grid grid-cols-3 items-end gap-4">
+          {top.length > 0 && (
+            <div className="grid grid-cols-3 items-stretch gap-1.5 pt-4 sm:gap-4">
               {podiumSlots.map(({ item, className }) => item ? (
                 <div key={item.key} className={className}>
                   <PodiumCard item={item} showAmounts={showAmounts} />
                 </div>
               ) : null)}
             </div>
+          )}
 
+          <div className="hidden md:block">
             {items.length > 0 && (
-              <div className="mt-6 grid gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3" aria-label="Recent supporters">
                 {items.map((item, index) => (
                   <SupporterCard
                     key={item.key}
@@ -153,13 +154,13 @@ export function SupportersLeaderboard({
             )}
           </div>
 
-          <div className="divide-y divide-[var(--divider)]/60 md:hidden">
-            {mobileItems.map((item, index) => (
+          <div className="mt-4 divide-y divide-[var(--divider)]/60 md:hidden">
+            {items.map((item, index) => (
               <SupporterRow
                 key={item.key}
                 item={item}
                 showAmounts={showAmounts}
-                counter={index + 1}
+                counter={top.length + index + 1}
               />
             ))}
           </div>

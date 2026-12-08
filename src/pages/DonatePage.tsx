@@ -1,39 +1,43 @@
-import React from 'react';
+import { useRef, useState, type ElementType } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import {
   Heart,
-  Sparkles,
   ExternalLink,
   Wallet,
-  Bitcoin,
-  Coffee,
   CreditCard,
-  Gift,
   DollarSign,
-  Smartphone,
   Star,
-  Clock,
-  Server,
   Globe2,
-  HardDrive,
   Users,
-  MessageCircle,
-  ChevronDown,
-  ChevronUp,
+  Gift,
   X,
   Copy,
   Check,
   Mail,
   Phone,
   Hash,
-  Info,
 } from 'lucide-react';
-import { m as motion, AnimatePresence } from 'motion/react';
-import { useState } from 'react';
+import { m as motion } from 'motion/react';
 import { useDonations } from '../hooks/useDonations';
 import { useSupportersLeaderboard } from '../hooks/useSupportersLeaderboard';
 import { SupportersLeaderboard } from '../components/supporters/SupportersLeaderboard';
 import { BackToTopButton } from '../components/BackToTopButton';
-import type { PaymentMethod } from '@/types/donations';
+import type { PaymentMethod, TransparencyItem } from '@/types/donations';
+import styles from './DonatePage.module.css';
+
+const DISCORD_URL = 'https://discord.gg/hfYtH9hrRm';
+const REWARD_METHOD_ID = 'contact_team';
+const RECEIPT_DESCRIPTION = 'Send me your donation receipt';
+const RECEIPT_INSTRUCTIONS = 'I handle reward claims personally. Send me your donation receipt in a Discord DM or by email, with the payment method and amount visible. That helps me match your donation, especially if you paid through PayPal or GCash.';
+
+function webUrl(value?: string) {
+  try {
+    const url = new URL(value ?? '');
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /* ───── brand colors per payment provider ───── */
 const BRAND_COLORS: Record<string, { bg: string; accent: string; text: string }> = {
@@ -49,6 +53,7 @@ const BRAND_COLORS: Record<string, { bg: string; accent: string; text: string }>
   dana: { bg: '#118EEA', accent: '#0D73BF', text: '#fff' },
   gopay: { bg: '#00AED6', accent: '#008EB0', text: '#fff' },
   paypal: { bg: '#003087', accent: '#002266', text: '#fff' },
+  binance: { bg: '#b87d03', accent: '#8a5d00', text: '#fff' },
   bitcoin: { bg: '#F7931A', accent: '#D97F15', text: '#fff' },
   ethereum: { bg: '#627EEA', accent: '#4A65CC', text: '#fff' },
   usdt: { bg: '#26A17B', accent: '#1E8264', text: '#fff' },
@@ -72,6 +77,11 @@ function PaymentIcon({ hint }: { hint: PaymentMethod['iconHint'] }) {
     </div>
   );
   if (hint === 'kofi' || hint === 'buymeacoffee') return <img src="https://storage.ko-fi.com/cdn/brandasset/v2/kofi_symbol.png" className="w-5 h-5 object-contain" alt="Ko-fi" />;
+  if (hint === 'binance') return (
+    <svg viewBox="0 0 24 24" className={cls} fill="#f0b90b" aria-hidden="true">
+      <path d="M16.624 13.9202l2.7175 2.7154-7.353 7.353-7.353-7.352 2.7175-2.7164 4.6355 4.6595 4.6356-4.6595zm4.6366-4.6366L24 12l-2.7154 2.7164L18.5682 12l2.6924-2.7164zm-9.272.001l2.7163 2.6914-2.7164 2.7174v-.001L9.2721 12l2.7164-2.7154zm-9.2722-.001L5.4088 12l-2.6914 2.6924L0 12l2.7164-2.7164zM11.9885.0115l7.353 7.329-2.7174 2.7154-4.6356-4.6356-4.6355 4.6595-2.7174-2.7164 7.353-7.353z" />
+    </svg>
+  );
 
   switch (hint) {
     case 'patreon':
@@ -80,56 +90,24 @@ function PaymentIcon({ hint }: { hint: PaymentMethod['iconHint'] }) {
       return <CreditCard className={cls} />;
     case 'bank':
       return <Wallet className={cls} />;
+    case 'contact':
+      return <Gift className={cls} />;
     default:
       return <DollarSign className={cls} />;
   }
 }
-function TransparencyIcon({ label }: { label: string }) {
-  const cls = 'w-4 h-4 text-[var(--brand)] flex-shrink-0';
-  if (label.toLowerCase().includes('hosting')) return <Server className={cls} />;
-  if (label.toLowerCase().includes('domain')) return <Globe2 className={cls} />;
-  if (label.toLowerCase().includes('storage')) return <HardDrive className={cls} />;
-  if (label.toLowerCase().includes('community')) return <Users className={cls} />;
-  return <DollarSign className={cls} />;
-}
-
-/* ───── Chip (reusable, same as AboutPage) ───── */
-function Chip({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--chip-bg)] text-[var(--text-secondary)] font-['Inter',sans-serif] text-xs uppercase tracking-wide">
-      <Heart className="w-4 h-4 text-[var(--brand)]" />
-      {children}
-    </span>
-  );
-}
-
-/* ───── Card (reusable, same as AboutPage) ───── */
-function Card({
-  children,
-  className = '',
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`p-6 bg-[var(--bg-surface)] border border-[var(--divider)] rounded-2xl ${className}`}
-      style={{ boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }}
-    >
-      {children}
-    </div>
-  );
-}
-
 /* ───── Copyable Field ───── */
-function CopyableField({ label, value, icon: Icon }: { label: string; value: string; icon: React.ElementType }) {
-  const [copied, setCopied] = useState(false);
+function CopyableField({ label, value, icon: Icon }: { label: string; value: string; icon: ElementType }) {
+  const [copyStatus, setCopyStatus] = useState('');
   if (!value) return null;
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus('Copied to clipboard.');
+    } catch {
+      setCopyStatus('Copy unavailable. Select the value to copy it.');
+    }
   };
 
   return (
@@ -137,45 +115,44 @@ function CopyableField({ label, value, icon: Icon }: { label: string; value: str
       <Icon className="w-4 h-4 text-[var(--text-secondary)] flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <span className="block text-[10px] uppercase tracking-wider text-[var(--text-secondary)] mb-0.5">{label}</span>
-        <span className="block text-sm font-mono text-[var(--text-primary)] break-all">{value}</span>
+        <span className="block select-all break-all font-mono text-sm text-[var(--text-primary)]">{value}</span>
+        <span className="block text-xs text-[var(--text-secondary)]" role="status">{copyStatus}</span>
       </div>
       <button
         onClick={handleCopy}
         className="p-2 rounded-lg hover:bg-[var(--chip-bg)] transition-colors flex-shrink-0"
         title="Copy"
+        aria-label={`Copy ${label.toLowerCase()}`}
+        type="button"
       >
-        {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-[var(--text-secondary)]" />}
+        {copyStatus === 'Copied to clipboard.' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4 text-[var(--text-secondary)]" />}
       </button>
     </div>
   );
 }
 
 /* ───── Payment Detail Modal ───── */
-function PaymentDetailModal({ method, onClose }: { method: PaymentMethod | null; onClose: () => void }) {
-  const brand = method ? BRAND_COLORS[method.iconHint] : null;
+function PaymentDetailModal({ method, onClose, onRestoreFocus }: { method: PaymentMethod | null; onClose: () => void; onRestoreFocus: () => void }) {
+  const hint = method?.iconHint?.toLowerCase() ?? '';
+  const brand = BRAND_COLORS[hint];
   const details = method?.details;
+  const isReward = method?.id === REWARD_METHOD_ID;
+  const instructions = isReward ? RECEIPT_INSTRUCTIONS : details?.instructions;
+  const externalUrl = webUrl(method?.url);
+  const qrUrl = webUrl(details?.qrCodeUrl);
 
   return (
-    <AnimatePresence>
+    <Dialog.Root open={Boolean(method)} onOpenChange={open => { if (!open) onClose(); }}>
       {method && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 pt-20 md:pt-24 pb-6"
-          onClick={onClose}
-        >
-          {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-
-          {/* Modal */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-2xl overflow-hidden border border-[var(--divider)] flex flex-col max-h-full"
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm" />
+          <Dialog.Content
+            aria-describedby={undefined}
+            onCloseAutoFocus={event => {
+              event.preventDefault();
+              onRestoreFocus();
+            }}
+            className="fixed left-1/2 top-1/2 z-[101] flex max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-[var(--divider)]"
             style={{ background: 'var(--bg-surface)' }}
           >
             {/* Branded Header */}
@@ -191,26 +168,27 @@ function PaymentDetailModal({ method, onClose }: { method: PaymentMethod | null;
                 className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
                 style={{ background: 'rgba(255,255,255,0.2)' }}
               >
-                <PaymentIcon hint={method.iconHint} />
+                <PaymentIcon hint={hint} />
               </div>
               <div style={{ color: brand?.text || '#fff' }}>
-                <h3 className="text-lg font-bold font-['Poppins',sans-serif]">{method.label}</h3>
-                <p className="text-sm opacity-80">{method.description}</p>
+                <Dialog.Title className="text-lg font-bold font-['Poppins',sans-serif]">{method.label}</Dialog.Title>
+                <p className="text-sm opacity-80">{isReward ? RECEIPT_DESCRIPTION : method.description}</p>
               </div>
-              <button
-                onClick={onClose}
+              <Dialog.Close
+                type="button"
+                aria-label="Close payment details"
                 className="absolute top-3 right-3 p-1.5 rounded-lg hover:bg-white/20 transition-colors"
                 style={{ color: brand?.text || '#fff' }}
               >
                 <X className="w-5 h-5" />
-              </button>
+              </Dialog.Close>
             </div>
 
             {/* Content */}
             <div className="p-6 space-y-3 overflow-y-auto min-h-0">
-              {details?.instructions && (
+              {instructions && (
                 <p className="text-sm text-[var(--text-secondary)] mb-4 leading-relaxed">
-                  {details.instructions}
+                  {instructions}
                 </p>
               )}
 
@@ -236,16 +214,16 @@ function PaymentDetailModal({ method, onClose }: { method: PaymentMethod | null;
                 </div>
               )}
 
-              {details?.qrCodeUrl && (
+              {qrUrl && (
                 <div className="flex justify-center pt-2">
-                  <img src={details.qrCodeUrl} alt="QR Code" className="w-40 h-40 rounded-xl border border-[var(--divider)]" />
+                  <img src={qrUrl} alt="Payment QR code" className="w-40 h-40 rounded-xl border border-[var(--divider)]" />
                 </div>
               )}
 
               {/* External link button if URL is set */}
-              {method.url && method.url !== '#' && (
+              {externalUrl && (
                 <a
-                  href={method.url}
+                  href={externalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-center gap-2 w-full mt-4 py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90"
@@ -255,14 +233,90 @@ function PaymentDetailModal({ method, onClose }: { method: PaymentMethod | null;
                   }}
                 >
                   <ExternalLink className="w-4 h-4" />
-                  Open {method.label}
+                  {isReward ? 'Open Discord' : `Open ${method.label}`}
                 </a>
               )}
             </div>
-          </motion.div>
-        </motion.div>
+          </Dialog.Content>
+        </Dialog.Portal>
       )}
-    </AnimatePresence>
+    </Dialog.Root>
+  );
+}
+
+const costPattern = /^(?:USD\s*)?\$?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:USD)?(?:\s*(?:\/\s*|per\s+)?(mo(?:nth(?:ly)?)?|yr|year(?:ly)?|annum|annually))?$/i;
+const costFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+function parseAnnualCost(value: string): number | null {
+  // Match prices and billing periods, while retaining status text in the legend.
+  const match = value.trim().match(costPattern);
+  if (!match) return null;
+  const amount = Number(match[1].replace(/,/g, ''));
+  const annualAmount = /^mo/i.test(match[2] ?? '') ? amount * 12 : amount;
+  return Number.isFinite(annualAmount) ? annualAmount : null;
+}
+
+function RunningCosts({ items }: { items: TransparencyItem[] }) {
+  const costs = items.map((item, index) => ({
+    ...item,
+    amount: parseAnnualCost(item.value),
+    color: `var(--support-slice-${index % 5 + 1})`,
+  }));
+  const paidCosts = costs.filter(({ amount }) => amount > 0);
+  const total = paidCosts.reduce((sum, { amount }) => sum + amount, 0);
+  let covered = 0;
+  const segments = paidCosts.map(({ amount, color }) => {
+    const start = covered;
+    covered += (amount / total) * 100;
+    return `${color} ${start}% ${covered}%`;
+  });
+  const background = paidCosts.length === 1
+    ? paidCosts[0].color
+    : paidCosts.length > 1 ? `conic-gradient(${segments.join(', ')})` : undefined;
+
+  return (
+    <section className={styles.costs} aria-labelledby="running-cost-title">
+      <h3 id="running-cost-title" className={styles.eyebrow}>Estimated annual running cost</h3>
+      <div className={styles.costBreakdown}>
+        <div className={styles.costChart}>
+          <div className={styles.costRing} style={{ background }} aria-hidden="true" />
+          <p className={styles.annualCost}>
+            {costs.some(({ amount }) => amount !== null) ? costFormatter.format(total) : '—'}
+            <span>per year</span>
+          </p>
+        </div>
+        {costs.length > 0 && (
+          <dl className={styles.ledger}>
+            {costs.map(({ label, value, amount, color }, index) => (
+              <div key={index}>
+                <dt>
+                  <span className={styles.costSwatch} style={{ backgroundColor: amount > 0 ? color : undefined }} aria-hidden="true" />
+                  {label}
+                </dt>
+                <dd>
+                  {amount === null ? value : costFormatter.format(amount)}
+                  {paidCosts.length === 1 && amount > 0 && /^website operations$/i.test(label.trim()) && (
+                    <>
+                      {' combined'}
+                      <ul className={styles.costCategories}>
+                        <li>Backend and infrastructure</li>
+                        <li>Maintenance and miscellaneous</li>
+                      </ul>
+                    </>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+      <p className={styles.currency}>Paid costs are shown as annual amounts in USD.</p>
+    </section>
   );
 }
 
@@ -278,6 +332,7 @@ export function DonatePage() {
     showDonationAmounts,
     showGoal,
     transparencyLastUpdated,
+    loading: settingsLoading,
   } = useDonations();
   const {
     top: topSupporters,
@@ -293,14 +348,27 @@ export function DonatePage() {
     refetch: refetchSupporters,
   } = useSupportersLeaderboard(20);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
+  const methodTrigger = useRef<HTMLButtonElement | null>(null);
 
   const donationGoal = storedGoal.autoCalc && totalRaisedUsd !== null
     ? { ...storedGoal, currentAmount: totalRaisedUsd }
     : storedGoal;
 
-  const progressPercent = donationGoal.targetAmount > 0
-    ? Math.min((donationGoal.currentAmount / donationGoal.targetAmount) * 100, 100)
+  const hasGoalTarget = donationGoal.targetAmount > 0;
+  const progressPercent = hasGoalTarget
+    ? Math.max(0, Math.min((donationGoal.currentAmount / donationGoal.targetAmount) * 100, 100))
     : 0;
+
+  const currency = /^[a-z]{3}$/i.test(donationGoal.currency) ? donationGoal.currency : 'USD';
+  const formatGoalAmount = (amount: number) =>
+    new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    }).format(amount);
+  const raisedAmount = formatGoalAmount(donationGoal.currentAmount);
+  const goalAmount = formatGoalAmount(donationGoal.targetAmount);
+  const remaining = Math.max(0, donationGoal.targetAmount - donationGoal.currentAmount);
 
   const enabledMethods = paymentMethods.filter(m => m.enabled).sort((a, b) => {
     const isContactA = a.iconHint === 'contact' || a.label.toLowerCase().includes('contact');
@@ -309,332 +377,247 @@ export function DonatePage() {
     if (!isContactA && isContactB) return -1;
     return 0;
   });
+  const rewardMethod = enabledMethods.find(method => method.id === REWARD_METHOD_ID);
+  const donationMethods = enabledMethods.filter(method => method.id !== REWARD_METHOD_ID).map(method => ({
+    method,
+    externalUrl: method.type === 'link' ? webUrl(method.url) : undefined,
+  }));
+  const paymentGroups = [
+    { label: 'Online payments', className: styles.directMethods, entries: donationMethods.filter(entry => entry.externalUrl) },
+    { label: 'Other payment methods', className: styles.detailsMethods, entries: donationMethods.filter(entry => !entry.externalUrl) },
+  ];
 
-  const annualCostTotal = transparencyItems.reduce((acc, item) => {
-    const num = parseFloat(item.value.replace(/[^0-9.]/g, ''));
-    if (isNaN(num)) return acc;
-    if (item.value.toLowerCase().includes('mo')) {
-      return acc + (num * 12);
-    }
-    return acc + num;
-  }, 0);
+  function openPaymentDetails(method: PaymentMethod, trigger: HTMLButtonElement) {
+    methodTrigger.current = trigger;
+    setSelectedMethod(method);
+  }
 
-  const displayWhereFundsGo = whereFundsGoItems;
-  const hasWhereFundsGo = displayWhereFundsGo.length > 0;
+  const hasWhereFundsGo = whereFundsGoItems.length > 0;
+  const donateAction = enabledMethods.length > 0 && (
+    <a className={styles.donate} href="#support-methods">
+      <Heart aria-hidden="true" /> Donate
+    </a>
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-12 space-y-6">
-      {/* ── HERO ── */}
-      <section className="mb-10 text-center">
-        <Chip>Support Miyomi</Chip>
-
-        <motion.h1
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45 }}
-          className="text-[var(--text-primary)] font-['Poppins',sans-serif] mt-4 mb-3"
-          style={{
-            fontSize: 'clamp(32px, 5vw, 52px)',
-            lineHeight: '1.1',
-            fontWeight: 700,
-          }}
-        >
-          Keep Miyomi{' '}
-          <span className="bg-gradient-to-r from-[var(--brand)] to-[var(--chart-3)] bg-clip-text text-transparent">
-            Alive
-          </span>
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.1 }}
-          className="text-[var(--text-secondary)] font-['Inter',sans-serif] max-w-2xl mx-auto text-[15.5px] leading-7"
-        >
-          Miyomi is a free, community-driven library for apps, extensions, repositories, guides, and tutorials.{' '}
-          <br className="hidden md:block" />Your support helps keep the project independent and accessible to everyone.
-        </motion.p>
-      </section>
-
-      {/* ── GOAL PROGRESS (Conditional) ── */}
-      {showGoal && (
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.15 }}
-        >
-          <Card>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--chip-bg)] text-[var(--brand)]">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="font-['Poppins',sans-serif] text-[var(--text-primary)] text-lg font-semibold">
-                  {donationGoal.title}
-                </h2>
-                <p className="text-[var(--text-secondary)] text-xs">
-                  {donationGoal.description}
-                </p>
-              </div>
-            </div>
-
-            {/* Progress bar */}
-            <div className="relative w-full h-5 bg-[var(--chip-bg)] rounded-full overflow-hidden">
-              <motion.div
-                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[var(--brand)] to-[var(--chart-3)]"
-                initial={{ width: 0 }}
-                animate={{ width: `${progressPercent}%` }}
-                transition={{ duration: 1.2, ease: 'easeOut', delay: 0.4 }}
-              />
-              <motion.div
-                className="absolute inset-y-0 left-0 rounded-full"
-                style={{
-                  width: `${progressPercent}%`,
-                  background:
-                    'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%)',
-                  backgroundSize: '200% 100%',
-                }}
-                animate={{ backgroundPosition: ['200% 0', '-200% 0'] }}
-                transition={{ duration: 2, repeat: Infinity, ease: 'linear', delay: 1.5 }}
-              />
-            </div>
-
-            <div className="flex items-center justify-between mt-3 text-sm">
-              <span className="text-[var(--text-secondary)] font-['Inter',sans-serif]">
-                <span className="text-[var(--brand)] font-semibold">
-                  ${donationGoal.currentAmount}
-                </span>{' '}
-                raised of ${donationGoal.targetAmount}
-              </span>
-              <span className="text-[var(--text-secondary)] text-xs font-medium px-2 py-0.5 bg-[var(--chip-bg)] rounded-full">
-                {progressPercent.toFixed(0)}%
-              </span>
-            </div>
-          </Card>
-        </motion.section>
-      )}
-
-      {/* ── TRANSPARENCY ── */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.4 }}
-      >
-        <Card>
-          <div className="flex items-center gap-2 mb-1">
-            <Info className="w-5 h-5 text-[var(--brand)]" />
-            <h2 className="font-['Poppins',sans-serif] text-[var(--text-primary)] text-lg font-semibold">
-              Transparency
-            </h2>
+      <div className={styles.overview}>
+        <section className={styles.intro} aria-labelledby="support-title">
+          <div className={styles.introCopy}>
+            <p className={`${styles.eyebrow} ${styles.introKicker}`}>Community funded</p>
+            <h1 id="support-title">
+              Keep Miyomi <em>alive.</em>
+            </h1>
+            <p className={styles.introDescription}>
+              Miyomi is a free community library for apps, extensions, repositories, and guides.
+              Your support keeps it online and independent.
+            </p>
+            {!showGoal && donateAction}
           </div>
-          <p className="text-[var(--text-secondary)] text-sm mb-6">
-            Clear, simple, and open. Here's how Miyomi is funded and maintained.
-          </p>
+          <div className={styles.introArt} aria-hidden="true">
+            <img src="/miyomi-kanji-art.webp" width={880} height={880} alt="" />
+          </div>
+        </section>
 
-          {/* Grid for desktop, stack for mobile */}
-          <div className={`grid grid-cols-1 md:grid-cols-2 ${hasWhereFundsGo ? 'lg:grid-cols-5' : 'lg:grid-cols-3'} gap-4 md:gap-6 mb-6`}>
-
-            {/* Box 1: Annual Cost */}
-            <div className="lg:col-span-1 p-4 rounded-xl border border-[var(--divider)] bg-[var(--bg-page)] md:text-center flex flex-row md:flex-col items-center md:justify-center justify-between">
-              <div className="text-[var(--text-secondary)] text-sm md:text-xs font-semibold md:uppercase tracking-wider mb-0 md:mb-2 flex items-center gap-2 md:justify-center">
-                <Clock className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                Annual Cost
-              </div>
-              <div className="text-right md:text-center">
-                <div className="text-lg md:text-3xl font-bold text-[var(--brand)] md:mb-1">
-                  ~${Math.round(annualCostTotal)} <span className="text-sm text-[var(--text-secondary)] font-normal">/ year</span>
-                </div>
-                <p className="hidden md:block text-xs text-[var(--text-secondary)]">Estimated total to run Miyomi</p>
-                <p className="hidden md:block text-[10px] text-[var(--text-secondary)] opacity-60 mt-1">All costs are in USD.</p>
-              </div>
+        {showGoal && (
+          <section
+            className={`${styles.fundraiser}${donateAction ? ` ${styles.fundraiserWithAction}` : ''}`}
+            aria-labelledby="donation-goal-title"
+          >
+            <div>
+              <h2 className={styles.eyebrow} id="donation-goal-title">
+                {donationGoal.title || 'Fundraising progress'}
+              </h2>
+              <p className={styles.campaignFigure}>
+                {hasGoalTarget
+                  ? remaining > 0 ? <>{formatGoalAmount(remaining)} <span>to go</span></> : 'Goal reached'
+                  : <>{raisedAmount} <span>raised</span></>}
+              </p>
+              {donationGoal.description && (
+                <p className={styles.goalDescription}>{donationGoal.description}</p>
+              )}
             </div>
-
-            {/* Box 2: Cost Breakdown */}
-            <div className="lg:col-span-2 p-4 rounded-xl border border-[var(--divider)] bg-[var(--bg-page)] min-w-0">
-              <div className="text-[var(--text-secondary)] text-sm md:text-xs font-semibold md:uppercase tracking-wider mb-4 flex items-center gap-2">
-                <Server className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                Cost Breakdown
-              </div>
-              <div className="space-y-3 md:space-y-2">
-                {transparencyItems.map((item, i) => (
-                  <div key={i} className="flex items-center text-sm w-full min-w-0">
-                    <span className="text-[var(--text-secondary)] truncate flex-shrink min-w-0">{item.label}</span>
-                    <span className="flex-1 mx-2 border-b border-dotted border-[var(--text-secondary)] opacity-30 mt-1 min-w-[10px]" />
-                    <span className="text-[var(--text-primary)] font-medium whitespace-nowrap flex-shrink-0">{item.value}</span>
-                  </div>
-                ))}
-                <div className="pt-2 mt-2 border-t border-[var(--divider)] flex items-center w-full text-sm font-semibold min-w-0">
-                  <span className="text-[var(--text-primary)] truncate flex-shrink min-w-0">Total (USD / year)</span>
-                  <span className="flex-1 mx-2 border-b border-dotted border-[var(--text-secondary)] opacity-30 mt-1 min-w-[10px]" />
-                  <span className="text-[var(--brand)] whitespace-nowrap flex-shrink-0">~${Math.round(annualCostTotal)}</span>
+            {hasGoalTarget ? (
+              <div className={styles.fundraiserProgress}>
+                <div className={styles.progressLabels}>
+                  <span><strong>{raisedAmount}</strong> raised</span>
+                  <span><strong>{goalAmount}</strong> goal</span>
                 </div>
+                <progress
+                  max={100}
+                  value={progressPercent}
+                  aria-label="Fundraising progress"
+                  aria-valuetext={`${raisedAmount} raised toward the ${goalAmount} goal`}
+                />
+                <p className={styles.funded}>{progressPercent.toFixed(0)}% funded</p>
               </div>
-            </div>
-
-            {/* Box 3: Where Funds Go */}
-            {hasWhereFundsGo && (
-              <div className="lg:col-span-2 p-4 rounded-xl border border-[var(--divider)] bg-[var(--bg-page)] flex flex-col justify-between min-w-0">
-                <div>
-                  <div className="text-[var(--text-secondary)] text-sm md:text-xs font-semibold md:uppercase tracking-wider mb-4 flex items-center gap-2">
-                    <Heart className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                    Where Funds Go
-                  </div>
-                  <ul className="space-y-3 mb-4">
-                    {displayWhereFundsGo.map((item, i) => (
-                      <li key={i} className="flex items-start gap-2.5 min-w-0">
-                        <span aria-hidden="true" className="mt-2 w-1 h-1 rounded-full bg-pink-400 shrink-0" />
-                        <div className="min-w-0 [overflow-wrap:anywhere]">
-                          <p className="text-sm font-medium leading-snug text-[var(--text-primary)]">{item.label}</p>
-                          {item.value && (
-                            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{item.value}</p>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="pt-3 border-t border-[var(--divider)] hidden md:block">
-                  <p className="text-xs text-[var(--text-secondary)]">No salaries. No profit.<br />Donations support the work of running and improving Miyomi.</p>
-                </div>
-              </div>
+            ) : (
+              <p className={styles.goalDescription}>The fundraising goal will be announced here.</p>
             )}
+            {donateAction}
+          </section>
+        )}
 
+        <section id="transparency" className={styles.transparency} aria-labelledby="transparency-title">
+          <p className={`${styles.eyebrow} ${styles.sectionKicker}`}>Transparency</p>
+          <h2 id="transparency-title">Where your support goes</h2>
+          <p className={styles.sectionDescription}>
+            Donations cover running costs and improvements to the library.
+          </p>
+          <div className={`${styles.transparencyGrid}${hasWhereFundsGo ? ` ${styles.transparencyGridWithUses}` : ''}`}>
+            <RunningCosts items={transparencyItems} />
+            {hasWhereFundsGo && (
+              <section className={styles.uses} aria-labelledby="fund-allocation-title">
+                <h3 id="fund-allocation-title" className={styles.eyebrow}>What donations pay for</h3>
+                <ul>
+                  {whereFundsGoItems.map((item, i) => (
+                    <li key={i}>
+                      <h4>{item.label}</h4>
+                      {item.value && <p>{item.value}</p>}
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.fundNote}>Miyomi pays no salaries and takes no profit.</p>
+              </section>
+            )}
           </div>
+          {transparencyLastUpdated && <p className={styles.updated}>Costs last updated {transparencyLastUpdated}.</p>}
+        </section>
 
-          {/* Info box */}
-          <div className="p-4 rounded-xl bg-[var(--brand)]/5 border border-[var(--brand)]/20 flex items-start gap-3">
-            <Info className="w-5 h-5 text-[var(--brand)] flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              <span className="font-semibold text-[var(--text-primary)]">Why transparency matters:</span> Your contributions help cover real costs so Miyomi can remain free, open, and independent. We believe in open source—and open books.
+        <section id="support-methods" className={styles.chapter} aria-labelledby="support-methods-title">
+          <h2 id="support-methods-title" className={styles.methodHeading}><Heart aria-hidden="true" /> Choose how to give</h2>
+          <p className={styles.sectionDescription}>Miyomi is free for everyone. Give only if you’d like to.</p>
+          {settingsLoading ? (
+            <p className={styles.methodStatus} role="status">Loading support options…</p>
+          ) : donationMethods.length > 0 ? (
+            <div className={styles.paymentGroups}>
+              {paymentGroups.filter(group => group.entries.length > 0).map(group => (
+                <ul key={group.label} className={`${styles.methods} ${group.className}`} aria-label={group.label}>
+                  {group.entries.map(({ method, externalUrl }) => {
+                    const hint = method.iconHint?.toLowerCase() ?? '';
+                    const brand = BRAND_COLORS[hint];
+                    const content = (
+                      <>
+                        <span className={styles.methodIcon} style={{ color: brand?.bg }} aria-hidden="true">
+                          <PaymentIcon hint={hint} />
+                        </span>
+                        <span className={styles.methodText}>
+                          <strong>{method.label}</strong>
+                          {method.description && <span>{method.description}</span>}
+                        </span>
+                      </>
+                    );
+                    return (
+                      <li key={method.id}>
+                        {externalUrl ? (
+                          <a className={styles.method} href={externalUrl} target="_blank" rel="noopener noreferrer">
+                            {content}
+                            <span className={styles.methodAction} aria-hidden="true">Open {method.label}</span>
+                          </a>
+                        ) : (
+                          <button className={styles.method} type="button" aria-haspopup="dialog" onClick={event => openPaymentDetails(method, event.currentTarget)}>{content}</button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ))}
+            </div>
+          ) : (
+            <p className={styles.methodStatus}>Support options are currently unavailable.</p>
+          )}
+          <p className={styles.methodContact}>
+            Need a different way to donate? <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Message us on Discord</a>.
+          </p>
+          {rewardMethod && (
+            <aside className={styles.rewardCard}>
+              <div>
+                <h3>Already donated?</h3>
+                <p>Send your receipt so I can match your donation and verify your reward claim.</p>
+              </div>
+              <button className={styles.donate} type="button" aria-haspopup="dialog" onClick={event => openPaymentDetails(rewardMethod, event.currentTarget)}>
+                <Gift aria-hidden="true" /> {rewardMethod.label}
+              </button>
+            </aside>
+          )}
+        </section>
+
+        <motion.section
+          className={styles.originalSupporters}
+          aria-label="Supporters"
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.4 }}
+        >
+          <div
+            className="p-6 bg-[var(--bg-surface)] border border-[var(--divider)] rounded-2xl"
+            style={{ boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }}
+          >
+            <SupportersLeaderboard
+              top={topSupporters}
+              items={recentSupporters}
+              total={supporterCount}
+              loading={supportersLoading}
+              loadingMore={supportersLoadingMore}
+              error={supportersError}
+              moreError={supportersMoreError}
+              hasMore={supportersHasMore}
+              onLoadMore={loadMoreSupporters}
+              onRetry={refetchSupporters}
+              showAmounts={showDonationAmounts}
+            />
+          </div>
+        </motion.section>
+
+        <section id="faq" className={styles.chapter} aria-labelledby="faq-title">
+          <h2 id="faq-title">Frequently asked questions</h2>
+          <div className={styles.faqList}>
+            <details open>
+              <summary>Do I need to donate to use Miyomi?</summary>
+              <p>No. Miyomi’s library is free to browse and donations are optional.</p>
+            </details>
+            <details>
+              <summary>What does my donation pay for?</summary>
+              <p>Donations help keep the website online, maintain listings and guides, and cover unexpected costs. <a href="#transparency">See the cost breakdown</a>.</p>
+            </details>
+            <details>
+              <summary>What payment options are available?</summary>
+              <p><a href="#support-methods">Choose how to give</a> lists the available options. Some open the payment provider directly. Others show details such as the address and network.</p>
+            </details>
+            <details>
+              <summary>Can I use a different payment method?</summary>
+              <p><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Message us on Discord</a> with the method you’d like to use, and we’ll let you know what’s available.</p>
+            </details>
+            {rewardMethod && (
+              <details>
+                <summary>How do I claim my donor reward?</summary>
+                <p>Open <strong>Claim Your Reward</strong> under <a href="#support-methods">Choose how to give</a> and send me your receipt in a Discord DM or by email. Make sure the payment method and amount are visible so I can match your donation, especially if you paid through PayPal or GCash.</p>
+              </details>
+            )}
+            <details>
+              <summary>How else can I support Miyomi?</summary>
+              <p>You can <a href="/contribute">submit an app, extension, or guide</a> to help keep the library useful.</p>
+            </details>
+          </div>
+        </section>
+
+        <section className={styles.team} aria-labelledby="team-title">
+          <div className={styles.teamArt} aria-hidden="true">
+            <img src="/polic.webp" alt="" width={88} height={88} loading="lazy" />
+          </div>
+          <div>
+            <p className={`${styles.eyebrow} ${styles.sectionKicker}`}>From the Miyomi team</p>
+            <h2 id="team-title">Thank you for keeping Miyomi going.</h2>
+            <p className={styles.sectionDescription}>
+              Miyomi started as a small project. Every submitted listing, guide, and donation helps this community library grow.
             </p>
           </div>
-        </Card>
-      </motion.section>
-
-      {/* ── SUPPORT MIYOMI ── */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.4 }}
-      >
-        <Card>
-          <div className="flex items-center gap-2 mb-2">
-            <Heart className="w-5 h-5 text-pink-500" />
-            <h2 className="font-['Poppins',sans-serif] text-[var(--text-primary)] text-lg font-semibold">
-              Support method
-            </h2>
-          </div>
-          <p className="text-[var(--text-secondary)] text-sm mb-6">
-            Optional support. No paywalls, no premium access—ever.
-          </p>
-
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
-            {enabledMethods.map((method, i) => {
-              const isLink = method.type === 'link' && method.url && method.url !== '#';
-              const brandColor = BRAND_COLORS[method.iconHint];
-              const isLongText = method.label.length > 14;
-
-              return (
-                <motion.button
-                  key={method.id}
-                  onClick={() => {
-                    if (isLink) {
-                      window.open(method.url, '_blank', 'noopener,noreferrer');
-                    } else {
-                      setSelectedMethod(method);
-                    }
-                  }}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.3, delay: i * 0.06 }}
-                  whileHover={{ y: -3, scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  className={`group relative flex flex-col md:flex-row items-center gap-3 p-3 md:p-4 rounded-xl border border-[var(--divider)] bg-[var(--bg-page)] hover:shadow-lg transition-all text-center md:text-left cursor-pointer ${isLongText ? 'col-span-2 sm:col-span-1' : 'col-span-1'}`}
-                  style={{ borderColor: brandColor ? `${brandColor.bg}20` : undefined }}
-                >
-                  <div
-                    className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-[0.08] transition-opacity"
-                    style={{ background: brandColor ? `linear-gradient(135deg, ${brandColor.bg}, ${brandColor.accent})` : 'var(--brand)' }}
-                  />
-                  <div
-                    className="relative z-10 w-10 h-10 flex items-center justify-center rounded-lg group-hover:scale-110 transition-transform shrink-0"
-                    style={{ background: brandColor ? `${brandColor.bg}15` : 'var(--chip-bg)', color: brandColor?.bg || 'var(--brand)' }}
-                  >
-                    <PaymentIcon hint={method.iconHint} />
-                  </div>
-                  <div className="relative z-10 flex-1 min-w-0 w-full">
-                    <span className="block text-[var(--text-primary)] text-sm font-semibold font-['Poppins',sans-serif] truncate">
-                      {method.label}
-                    </span>
-                    <span className="block text-[var(--text-secondary)] text-[10px] md:text-xs mt-0.5 leading-tight truncate">
-                      {method.description}
-                    </span>
-                  </div>
-                </motion.button>
-              );
-            })}
-          </div>
-        </Card>
-      </motion.section>
-
-      {/* ── SUPPORTER LEADERBOARD ── */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.4 }}
-      >
-        <Card>
-          <SupportersLeaderboard
-            top={topSupporters}
-            items={recentSupporters}
-            total={supporterCount}
-            loading={supportersLoading}
-            loadingMore={supportersLoadingMore}
-            error={supportersError}
-            moreError={supportersMoreError}
-            hasMore={supportersHasMore}
-            onLoadMore={loadMoreSupporters}
-            onRetry={refetchSupporters}
-            showAmounts={showDonationAmounts}
-          />
-        </Card>
-      </motion.section>
-
-      {/* ── TEAM MESSAGE ── */}
-      <motion.section
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.4 }}
-      >
-        <Card className="bg-[var(--bg-surface)]">
-          <div className="flex items-center gap-5">
-            <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#cbe5fb] to-[#9db8f7] overflow-hidden">
-              <img src="/polic.webp" alt="Miyomi" className="w-14 h-14 object-contain mt-2" />
-            </div>
-            <div>
-              <h2 className="font-['Poppins',sans-serif] text-[var(--text-primary)] text-base font-semibold mb-1">
-                From The Team
-              </h2>
-              <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] text-sm leading-relaxed mb-2">
-                Miyomi started as a small project and grew thanks to an amazing community.<br className="hidden md:block" />
-                Your support—big or small—helps keep Miyomi alive.
-              </p>
-              <div className="flex items-center gap-1 text-[var(--brand)] text-sm font-semibold">
-                <Heart className="w-3.5 h-3.5 fill-current" />
-                <span>Thank you!</span>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </motion.section>
+        </section>
+      </div>
 
       {/* ── PAYMENT DETAIL MODAL ── */}
-      <PaymentDetailModal method={selectedMethod} onClose={() => setSelectedMethod(null)} />
+      <PaymentDetailModal method={selectedMethod} onClose={() => setSelectedMethod(null)} onRestoreFocus={() => methodTrigger.current?.focus()} />
       <BackToTopButton />
     </div>
   );
