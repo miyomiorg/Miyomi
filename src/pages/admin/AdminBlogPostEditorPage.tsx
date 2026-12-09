@@ -389,14 +389,19 @@ export function AdminBlogPostEditorPage() {
                             <AdminFormField label="Thumbnail URL">
                                 <AdminInput 
                                     value={form.thumbnail_url} 
-                                    onChange={(e) => setForm(prev => ({...prev, thumbnail_url: e.target.value}))}
+                                    onChange={(e) => setForm(prev => ({...prev, thumbnail_url: e.target.value, thumbnail_alt: ''}))}
                                     placeholder="https://..." 
                                 />
                                 {canWrite && <div className="mt-2">
-                                    <AdminArticleImageUpload label="Upload thumbnail" onUploaded={({ url, alt }) => {
-                                        setForm(prev => ({ ...prev, thumbnail_url: url, thumbnail_alt: alt }));
-                                        return true;
-                                    }} />
+                                    <AdminArticleImageUpload thumbnail label="Upload thumbnail"
+                                        onRemove={form.thumbnail_url ? () => setForm(prev => ({
+                                            ...prev, thumbnail_url: '', thumbnail_alt: '',
+                                        })) : undefined}
+                                        onUploaded={({ url, alt }) => {
+                                            setForm(prev => ({ ...prev, thumbnail_url: url, thumbnail_alt: alt }));
+                                            return true;
+                                        }}
+                                    />
                                 </div>}
                             </AdminFormField>
                         </div>
