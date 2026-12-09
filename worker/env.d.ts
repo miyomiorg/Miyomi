@@ -7,7 +7,6 @@
  *   SESSION_SECRET        — HS256 key for admin session JWTs (≥32 random chars)
  *   TURNSTILE_SECRET_KEY  — Cloudflare Turnstile server secret
  *   CF_API_TOKEN / CF_ZONE_ID — Cloudflare GraphQL analytics (/api/stats)
- *   IMGBB_API_KEY         — optional; external host for editor image uploads
  *   CDN_API_KEY           — optional; bearer token for the external media CDN
  */
 export interface Bindings {
@@ -27,7 +26,6 @@ export interface Bindings {
   SESSION_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
   CF_API_TOKEN?: string;
-  IMGBB_API_KEY?: string;
   CF_ZONE_ID?: string;
   /** Optional Cloudflare zone tag (falls back to CF_ZONE_ID) */
   CF_ZONE_TAG?: string;

@@ -51,12 +51,7 @@ app.use(
 // Admin editors save full guide/blog HTML; public writes are small (guide
 // submissions are the largest, capped again per field in submit.ts).
 const tooLarge = (c: Context<AppEnv>) => c.json({ success: false, error: 'Request body too large' }, 413);
-const adminBodyLimit = bodyLimit({ maxSize: 2 * 1024 * 1024, onError: tooLarge });
-app.use('/api/admin/*', (c, next) => {
-  // The article-image route has its own multipart limit after authentication.
-  if (c.req.method === 'POST' && c.req.path === '/api/admin/article-images') return next();
-  return adminBodyLimit(c, next);
-});
+app.use('/api/admin/*', bodyLimit({ maxSize: 2 * 1024 * 1024, onError: tooLarge }));
 app.use('/api/*', async (c, next) => {
   if (c.req.path.startsWith('/api/admin/')) return next();
   return bodyLimit({ maxSize: 256 * 1024, onError: tooLarge })(c, next);

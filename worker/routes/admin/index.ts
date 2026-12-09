@@ -14,7 +14,6 @@ import { groupsRouter } from './groups.ts';
 import { usersRouter } from './users.ts';
 import { adminExtraRouter } from './extra.ts';
 import { analyticsRouter } from './analytics.ts';
-import { articleImagesRouter } from './article-images.ts';
 
 /**
  * Admin API — mounted at /api/admin.
@@ -57,7 +56,6 @@ adminRouter.route('/submissions', submissionsRouter);
 adminRouter.route('/apps', makeContentRouter('apps'));
 adminRouter.route('/extensions', makeContentRouter('extensions'));
 adminRouter.route('/guides', makeContentRouter('guides'));
-adminRouter.route('/article-images', articleImagesRouter);
 adminRouter.route('/blog', makeContentRouter('blog'));
 adminRouter.route('/', reviewsRouter); // /reports /feedback /suggestions
 adminRouter.route('/', settingsRouter); // /settings /donation-settings

@@ -290,25 +290,7 @@ Miyomi does **not** store media. Icons/OG images are scraped from each item's ow
 source (GitHub etc.), and social images are generated at build time into
 `dist/og/**`, served by the Worker through `ASSETS`. There is **no R2 bucket**.
 
-### Article and thumbnail uploads via ImgBB
-
-The admin blog editor can upload PNG, JPEG or WebP (up to 8 MB) to
-[ImgBB](https://api.imgbb.com/). It uses `POST /api/admin/article-images`
-with the existing admin session, two-factor requirement, blog write
-permission and CSRF guard. The Worker forwards the image after validation;
-there is no Miyomi image storage, no new binding or database migration.
-Article HTML and thumbnail fields store the full-size image URL.
-
-Set the `IMGBB_API_KEY` Worker secret in the intended environment. For local
-development, put it in the ignored `.dev.vars`. Never put this key in Vite
-variables, a repository, or an article. Test first with an image you intend
-to make accessible to anyone who has its link; uploading does not publish
-the draft. Editors can still paste an existing URL if the secret is unset.
-There is no Telegram bot requirement.
-
-### Optional self-hosted CDN
-
-A self-hosted media CDN is available for separate integrations:
+A self-hosted media CDN is available **if uploads are ever needed**:
 
 - **Host:** `https://cdn-bevore.misfits.workers.dev`
 - **What it is:** a personal Google Drive → Cloudflare Worker proxy (built by

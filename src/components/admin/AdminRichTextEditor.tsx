@@ -1,5 +1,4 @@
 import DOMPurify from 'dompurify';
-import { AdminArticleImageUpload, articleImageHtml, type UploadedArticleImage } from './AdminArticleImageUpload';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -115,7 +114,6 @@ interface AdminRichTextEditorProps {
     onChange: (content: string) => void;
     className?: string;
     placeholder?: string;
-    allowArticleUploads?: boolean;
 }
 
 type EditorMode = 'visual' | 'html' | 'preview';
@@ -349,7 +347,7 @@ const VisualToolbar = ({ editor, showCalloutMenu, setShowCalloutMenu, insertCall
    ═══════════════════════════════════════════════════════ */
 
 export function AdminRichTextEditor({
-    value, onChange, className = '', placeholder: ph, allowArticleUploads = false,
+    value, onChange, className = '', placeholder: ph,
 }: AdminRichTextEditorProps) {
 
     const isAdvanced = detectAdvancedHtml(value);
@@ -365,8 +363,6 @@ export function AdminRichTextEditor({
     // Refs for stable TipTap callbacks
     const modeRef = useRef(mode);
     const onChangeRef = useRef(onChange);
-    const valueRef = useRef(value);
-    useEffect(() => { valueRef.current = value; }, [value]);
     useEffect(() => { modeRef.current = mode; }, [mode]);
     useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
 
@@ -450,32 +446,6 @@ export function AdminRichTextEditor({
         }
         setMode(newMode);
     }, [value, editor]);
-
-    const insertUploadedImage = useCallback((image: UploadedArticleImage) => {
-        if (!editor || editor.isDestroyed) return false;
-        const current = valueRef.current;
-        if (modeRef.current === 'visual') {
-            // Never let TipTap normalize existing custom HTML (e.g. interview layouts).
-            if (detectAdvancedHtml(current)) return false;
-            const cursor = editor.state.selection.from;
-            return editor.chain().focus().setTextSelection(cursor)
-                .setImage({ src: image.url, alt: image.alt }).run();
-        }
-        const ta = textareaRef.current;
-        if (modeRef.current !== 'html' || !ta || ta.value !== current ||
-            ta.selectionStart !== ta.selectionEnd) return false;
-        const cursor = ta.selectionStart;
-        const left = current.slice(0, cursor);
-        const right = current.slice(cursor);
-        // Insert only at a clean block boundary. Otherwise leave the draft unchanged
-        // and offer copyable markup instead of guessing at the source cursor.
-        if (current.trim() && (!/<\/(?:p|figure|h[1-6]|blockquote|section|ul|ol)>\s*$/i.test(left) ||
-            !/^\s*(?:<|$)/.test(right) || left.lastIndexOf('<!--') > left.lastIndexOf('-->'))) return false;
-        const markup = '\n' + articleImageHtml(image) + '\n';
-        onChangeRef.current(left + markup + right);
-        requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(cursor + markup.length, cursor + markup.length); });
-        return true;
-    }, [editor]);
 
     if (!editor) return null;
 
@@ -563,12 +533,7 @@ export function AdminRichTextEditor({
                 setShowHighlightPicker={setShowHighlightPicker}
             />}
 
-            {allowArticleUploads && (
-                <div hidden={mode === 'preview'} className="border-b border-[var(--divider)] p-3">
-                    <AdminArticleImageUpload label="Upload article image" onUploaded={insertUploadedImage} />
-                </div>
-            )}
-
+            {/* ── Editor body ── */}
             {/* ── Editor body ── */}
             <div className={`flex-1 overflow-hidden flex flex-col ${editorHeight}`}>
                 {mode === 'visual' && (
