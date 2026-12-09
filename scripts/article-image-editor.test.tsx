@@ -29,7 +29,7 @@ it('saves an inserted body image and replacement thumbnail, retaining uploads co
         const file = container.querySelector<HTMLInputElement>('input[type=file]')!;
         Object.defineProperty(file, 'files', { configurable: true, value: [new File(['fixture'], 'test.png', { type: 'image/png' })] });
         await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })));
-        await click('Upload to ImgBB');
+        await click('Upload image');
     };
     const response = (name: string) => Response.json({ success: true, data: { url: 'https://i.ibb.co/test/' + name + '.png', width: 1, height: 1 } });
     const provider = vi.fn();

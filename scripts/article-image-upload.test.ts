@@ -99,3 +99,18 @@ describe('article image upload', () => {
     expect(await failed.text()).not.toContain(key);
   });
 });
+
+it('uses the bound bucket for public article URLs and keeps provider credentials server-side', async () => {
+  const put = vi.fn(async () => ({ etag: 'fixture' }));
+  const transport = vi.fn();
+  vi.stubGlobal('fetch', transport);
+  const res = await app().fetch(request(), {
+    ...binding(), MIYOMI_MEDIA: { put } as unknown as R2Bucket,
+  });
+  expect(res.status).toBe(201);
+  const body = await res.json() as { data: { url: string } };
+  expect(body.data.url).toMatch(/^https:\/\/cdn\.miyomi\.app\/articles\/[a-f0-9-]{36}\.png$/);
+  expect(put).toHaveBeenCalledWith(new URL(body.data.url).pathname.slice(1), expect.anything(),
+    expect.objectContaining({ httpMetadata: expect.objectContaining({ contentType: 'image/png' }) }));
+  expect(transport).not.toHaveBeenCalled();
+});

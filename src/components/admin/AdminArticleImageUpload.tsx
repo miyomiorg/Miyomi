@@ -5,7 +5,7 @@ import { AdminButton } from './AdminFormElements';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const FORMATS = ['image/png', 'image/jpeg', 'image/webp'];
-export type UploadedArticleImage = { url: string; width: number; height: number; alt: string };
+export type UploadedArticleImage = { url: string; width?: number; height?: number; alt: string };
 
 function attr(text: string) {
     return text.replace(/[&"<>]/g, x => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[x]!);
@@ -115,10 +115,10 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
                         value={alt} disabled={busy} maxLength={200} onChange={e => setAlt(e.target.value)} />
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
-                    PNG, JPEG or WebP, up to 8 MB. Anyone with the ImgBB link can see the image once uploaded, even if the article is a draft.
+                    PNG, JPEG or WebP, up to 8 MB. Anyone with the image link can see the image once uploaded, even if the article is a draft.
                 </p>
                 <AdminButton type="button" disabled={!file || busy} onClick={() => void upload()}>
-                    {busy ? 'Uploading…' : 'Upload to ImgBB'}
+                    {busy ? 'Uploading…' : 'Upload image'}
                 </AdminButton>
                 {result && <div className="space-y-2">
                     <a className="text-sm underline" href={result.url} target="_blank" rel="noreferrer">Open hosted image</a>

@@ -290,20 +290,19 @@ Miyomi does **not** store media. Icons/OG images are scraped from each item's ow
 source (GitHub etc.), and social images are generated at build time into
 `dist/og/**`, served by the Worker through `ASSETS`. There is **no R2 bucket**.
 
-### Article and thumbnail uploads via ImgBB
+### Article and thumbnail uploads
 
-The admin blog editor can upload PNG, JPEG or WebP (up to 8 MB) to
-[ImgBB](https://api.imgbb.com/). It uses `POST /api/admin/article-images`
-with the existing admin session, two-factor requirement, blog write
-permission and CSRF guard. The Worker forwards the image after validation;
-there is no Miyomi image storage, no new binding or database migration.
-Article HTML and thumbnail fields store the full-size image URL.
+The editor posts PNG, JPEG or WebP images up to 8 MB to
+`/api/admin/article-images`. The route requires a two-factor admin session,
+blog write permission and CSRF validation. The MIYOMI_MEDIA binding stores
+uploads in the miyomi R2 bucket under articles/ with random filenames.
+The bucket must belong to the deploying Worker account and serve objects
+at https://cdn.miyomi.app. Each upload becomes publicly accessible by URL,
+even for drafts. Existing articles keep their stored URLs.
 
-Set the `IMGBB_API_KEY` Worker secret in the intended environment. For local
-development, put it in the ignored `.dev.vars`. Never put this key in Vite
-variables, a repository, or an article. Test first with an image you intend
-to make accessible to anyone who has its link; uploading does not publish
-the draft. Editors can still paste an existing URL if the secret is unset.
+Local Wrangler uses simulated R2 storage. A local object will not appear on
+the public CDN. Deployments without the binding can use the IMGBB_API_KEY
+Worker secret instead. Editors can also paste hosted URLs.
 There is no Telegram bot requirement.
 
 ### Optional self-hosted CDN
