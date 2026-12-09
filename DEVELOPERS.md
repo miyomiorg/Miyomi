@@ -17,8 +17,8 @@ If you are an AI agent, read [AGENTS.md](AGENTS.md) first.
 | **Rich Text** | TipTap editor (admin) |
 | **API** | [Hono](https://hono.dev) on Cloudflare Workers (`worker/`) |
 | **Database** | Cloudflare D1 (SQLite) via [Drizzle ORM](https://orm.drizzle.team) |
-| **Media (optional)** | Self-hosted Google Drive CDN — no R2/S3 (see [Media / CDN](#-media--cdn)) |
-| **Auth** | Password-only admin login, JWT session cookie (`SESSION_SECRET`) |
+| **Media (optional)** | R2 for editorial images, optional self-hosted CDN (see [Media / CDN](#-media--cdn)) |
+| **Auth** | Password and two-factor admin login, JWT session cookie (`SESSION_SECRET`) |
 | **Hosting** | Cloudflare Workers (single Worker serves API + SPA + SEO) |
 | **CAPTCHA** | Cloudflare Turnstile |
 | **SEO** | Edge-rendered meta/OG tags + `/sitemap.xml` from the Worker |
@@ -258,8 +258,7 @@ Regular `npm run dev` and `npm run build` do not generate OG images. Use
 - `DB` → D1 database `miyomi-db`
 - `ASSETS` → `./dist`
 
-There is **no R2 binding**. Miyomi scrapes content from source and hosts no
-media itself; see [Media / CDN](#-media--cdn).
+The MIYOMI_MEDIA R2 binding stores article images and thumbnails. For other integrations, see [Media / CDN](#-media--cdn).
 
 ### Worker Preview deployments
 
@@ -286,9 +285,9 @@ needs to permit the Preview hostname for form testing.
 
 ## 🖼️ Media / CDN
 
-Miyomi does **not** store media. Icons/OG images are scraped from each item's own
+Directory icons and OG images are scraped from each item's own
 source (GitHub etc.), and social images are generated at build time into
-`dist/og/**`, served by the Worker through `ASSETS`. There is **no R2 bucket**.
+`dist/og/**`, served by the Worker through `ASSETS`.
 
 ### Article and thumbnail uploads
 

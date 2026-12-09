@@ -56,7 +56,6 @@ migrations_dir = "worker/db/drizzle"
 [[r2_buckets]]
 binding = "MIYOMI_MEDIA"
 bucket_name = "miyomi"
-# That needs the CDN_BASE_URL + CDN_API_KEY secrets (not a storage binding).
 
 # ── Config ──────────────────────────────────────────────────────────
 # ONE PLACE RULE: All non-secret configuration lives here in [vars].

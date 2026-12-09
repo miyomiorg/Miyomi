@@ -7,7 +7,7 @@ import type { AppEnv } from '../worker/lib/http.ts';
 const { consume } = vi.hoisted(() => ({ consume: vi.fn(async () => true) }));
 vi.mock('../worker/lib/rate-limit.ts', () => ({ consumeLimit: consume }));
 
-const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
+const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAvSURBVFhH7c6hAQAACMOwnc7n4DkATERNVVKp/ix7XAcAAAAAAAAAAAAAAAAAADCbsfxqM57u1AAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
 const url = 'https://i.ibb.co/example/cover.png';
 const key = 'TEST-KEY-NOT-REAL';
 const binding = (config = true) => (config ? { IMGBB_API_KEY: key } : {}) as AppEnv['Bindings'];
@@ -112,5 +112,32 @@ it('uses the bound bucket for public article URLs and keeps provider credentials
   expect(body.data.url).toMatch(/^https:\/\/cdn\.miyomi\.app\/articles\/[a-f0-9-]{36}\.png$/);
   expect(put).toHaveBeenCalledWith(new URL(body.data.url).pathname.slice(1), expect.anything(),
     expect.objectContaining({ httpMetadata: expect.objectContaining({ contentType: 'image/png' }) }));
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it('rejects signature-only and appended content before writing to the bucket', async () => {
+  const put = vi.fn();
+  for (const file of [
+    new File([png.slice(0, 12)], 'fake.png', { type: 'image/png' }),
+    new File([png, '<html>extra</html>'], 'extra.png', { type: 'image/png' }),
+    new File([Uint8Array.of(255, 216, 255, 217)], 'fake.jpg', { type: 'image/jpeg' }),
+    new File(['RIFF0000WEBP'], 'fake.webp', { type: 'image/webp' }),
+    new File([png], 'wrong.jpg', { type: 'image/jpeg' }),
+  ]) {
+    const res = await app().fetch(request(file), { MIYOMI_MEDIA: { put } } as unknown as AppEnv['Bindings']);
+    expect(res.status).toBe(415);
+  }
+  expect(put).not.toHaveBeenCalled();
+});
+
+it('keeps storage errors private and never forwards a failed R2 upload to ImgBB', async () => {
+  const transport = vi.fn();
+  vi.stubGlobal('fetch', transport);
+  const put = vi.fn().mockRejectedValue(new Error('private bucket detail'));
+  const res = await app().fetch(request(), {
+    ...binding(), MIYOMI_MEDIA: { put } as unknown as R2Bucket,
+  });
+  expect(res.status).toBe(502);
+  expect(await res.text()).not.toContain('private bucket detail');
   expect(transport).not.toHaveBeenCalled();
 });
