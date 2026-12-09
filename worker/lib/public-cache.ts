@@ -15,7 +15,7 @@ function policy(path: string): { ttl: number; query: string[] } | null {
   if (path === '/api/donations/leaderboard') return { ttl: 60, query: ['limit', 'cursor'] };
   // The raw donation list changes via the admin panel and must show new donors
   // immediately, so it is intentionally excluded from edge caching.
-  if (/^\/api\/(blog|settings\/public|notices|themes|donation-settings|groups|contributors|counts)$/.test(path)) {
+  if (/^\/api\/(blog|settings\/public|notices|donation-settings|groups|contributors|counts)$/.test(path)) {
     return { ttl: 60, query: [] };
   }
   if (path === '/api/stats') return { ttl: 3600, query: [] };
