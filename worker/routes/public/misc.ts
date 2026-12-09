@@ -54,14 +54,35 @@ miscRouter.get('/notices', async (c) => {
   }
 });
 
-/** GET /api/themes — all themes (client picks active/seasonal) */
+// Compare recurring month/day ranges in UTC, including ranges that cross New Year.
+function monthDay(value: string | null) {
+  return value && /^\d{4}-\d{2}-\d{2}/.test(value) ? Number(value.slice(5, 10).replace('-', '')) : NaN;
+}
+
+/** GET /api/themes — at most one currently eligible theme. */
 miscRouter.get('/themes', async (c) => {
   try {
     const db = createDb(c.env.DB);
     const rows = await db.select().from(themes).orderBy(asc(themes.name));
-    return ok(c, rows);
+    const today = monthDay(new Date().toISOString());
+    const theme = rows.find(row => row.isActive) ?? rows.find(row => {
+      if (!row.isSeasonal) return false;
+      const from = monthDay(row.activeFrom);
+      const to = monthDay(row.activeTo);
+      if (!Number.isFinite(from) || !Number.isFinite(to)) return false;
+      return from <= to ? today >= from && today <= to : today >= from || today <= to;
+    });
+    if (!theme) return ok(c, []);
+
+    // Admin previews and schedule metadata stay behind the admin API.
+    const { id, name, slug, isActive, isSeasonal, cssVariables, particleConfig } = theme;
+    const assets = theme.assets as { logo?: string; homeAvatar?: string } | null;
+    return ok(c, [{
+      id, name, slug, isActive, isSeasonal, cssVariables, particleConfig,
+      assets: assets ? { logo: assets.logo, homeAvatar: assets.homeAvatar } : null,
+    }]);
   } catch (error) {
-    console.error('[themes] list failed:', error);
+    console.error('[themes list failed:', error);
     return fail(c, 500, 'Failed to fetch themes');
   }
 });

@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef, type PropsWithChildren } from 'react';
 import { themesApi, adminThemesApi } from '@/services/api';
 import type { Tables, Json } from '@/types/db';
-import { SEASONAL_CONFIG, isSeasonalActive } from '@/config/seasonal';
 
 // ── Types ──────────────────────────────────────────────────────────
 export type ThemeMode = 'auto' | 'manual' | 'off';
@@ -54,96 +53,12 @@ export interface ThemeEngineState {
     refetch: () => Promise<void>;
 }
 
-// ── Defaults ───────────────────────────────────────────────────────
-const CHRISTMAS_PARTICLE_CONFIG: ParticleConfig = {
-    type: 'snow',
-    count: SEASONAL_CONFIG.effects.snowCount,
-    speed: [0.3, 1.0],
-    wind: SEASONAL_CONFIG.effects.wind,
-    colors: ['#FFFFFF', '#E0F2FE', '#BAE6FD'],
-    lowPower: { count: SEASONAL_CONFIG.effects.lowPower.snowCount },
-};
-
-const SAKURA_PARTICLE_CONFIG: ParticleConfig = {
-    type: 'sakura',
-    count: 18,
-    speed: [0.4, 1.2],
-    wind: [-0.3, 0.8],
-    colors: ['#FFB7C5', '#FF69B4', '#FFC0CB', '#FFD1DC', '#F8C8DC'],
-    lowPower: { count: 8 },
-};
-
-const FALLBACK_THEMES: ThemeRecord[] = [
-    {
-        id: 'fallback-christmas',
-        name: 'Winter Wonderland',
-        slug: 'christmas',
-        is_active: true,
-        is_seasonal: true,
-        active_from: '2025-11-15',
-        active_to: '2026-02-28',
-        css_variables: null,
-        particle_config: CHRISTMAS_PARTICLE_CONFIG,
-        assets: {
-            logo: '/hugme-christmas.png',
-            homeAvatar: '/polic-christmas.png',
-        },
-        preview_image: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-    },
-    {
-        id: 'fallback-sakura',
-        name: 'Sakura Spring',
-        slug: 'sakura',
-        is_active: false,
-        is_seasonal: true,
-        active_from: '2026-03-01',
-        active_to: '2026-05-31',
-        css_variables: null,
-        particle_config: SAKURA_PARTICLE_CONFIG,
-        assets: {
-            logo: '/hugme-sakura.png',
-            homeAvatar: '/polic-sakura.png',
-        },
-        preview_image: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-    },
-];
-
 // ── Storage keys ───────────────────────────────────────────────────
 // Seasonal-theme mode (auto | manual | off). Must NOT share a key with the
 // light/dark color mode ('miyomi-theme-mode'), whose values differ.
 const THEME_MODE_KEY = 'miyomi-seasonal-mode';
 const SEASONAL_MODES = ['auto', 'manual', 'off'] as const;
 const ACTIVE_THEME_KEY = 'miyomi-active-theme-slug';
-
-// ── Date helpers ───────────────────────────────────────────────────
-function isDateInRange(from: string | null, to: string | null): boolean {
-    if (!from || !to) return false;
-    const now = new Date();
-    // Compare only month-day to allow year-agnostic seasonal ranges
-    const currentMonth = now.getMonth() + 1;
-    const currentDay = now.getDate();
-    const fromDate = new Date(from);
-    const toDate = new Date(to);
-    const fromMonth = fromDate.getMonth() + 1;
-    const fromDay = fromDate.getDate();
-    const toMonth = toDate.getMonth() + 1;
-    const toDay = toDate.getDate();
-
-    const current = currentMonth * 100 + currentDay;
-    const start = fromMonth * 100 + fromDay;
-    const end = toMonth * 100 + toDay;
-
-    // Handle wrapping (e.g., Nov 15 → Feb 28)
-    if (start <= end) {
-        return current >= start && current <= end;
-    } else {
-        return current >= start || current <= end;
-    }
-}
 
 function parseJsonField<T>(val: Json | null | undefined, fallback: T): T {
     if (val === null || val === undefined) return fallback;
@@ -154,21 +69,21 @@ function parseJsonField<T>(val: Json | null | undefined, fallback: T): T {
     return fallback;
 }
 
-function mapTableToTheme(row: Tables<'themes'>): ThemeRecord {
+export function mapTableToTheme(row: Partial<Tables<'themes'>> & Pick<Tables<'themes'>, 'id' | 'name' | 'slug' | 'is_active' | 'is_seasonal'>): ThemeRecord {
     return {
         id: row.id,
         name: row.name,
         slug: row.slug,
         is_active: row.is_active,
         is_seasonal: row.is_seasonal,
-        active_from: row.active_from,
-        active_to: row.active_to,
+        active_from: row.active_from ?? null,
+        active_to: row.active_to ?? null,
         css_variables: parseJsonField<ThemeCssVariables | null>(row.css_variables, null),
         particle_config: parseJsonField<ParticleConfig | null>(row.particle_config, null),
         assets: parseJsonField<ThemeAssets | null>(row.assets, null),
         preview_image: (row as any).preview_image ?? null,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
+        created_at: row.created_at ?? '',
+        updated_at: row.updated_at ?? '',
     };
 }
 
@@ -181,7 +96,7 @@ function resolveActiveTheme(themes: ThemeRecord[], mode: ThemeMode): ThemeRecord
 
     if (mode === 'auto') {
         const seasonalMatch = themes.find(
-            t => t.is_seasonal && isDateInRange(t.active_from, t.active_to)
+            t => t.is_seasonal
         );
         return seasonalMatch ?? null;
     }
@@ -205,15 +120,10 @@ export function useThemeEngine(colorMode: 'light' | 'dark' = 'light'): ThemeEngi
     const fetchThemes = useCallback(async () => {
         try {
             const data = await themesApi.list();
-            if (!data || data.length === 0) {
-                console.warn('[ThemeEngine] No themes returned; using fallbacks.');
-                setThemes(FALLBACK_THEMES);
-                return;
-            }
             setThemes(data.map(mapTableToTheme));
         } catch (err) {
-            console.warn('[ThemeEngine] Fetch failed, using fallbacks:', err);
-            setThemes(FALLBACK_THEMES);
+            console.warn('[ThemeEngine] Could not load the published theme:', err);
+            setThemes([]);
         } finally {
             setIsLoading(false);
         }

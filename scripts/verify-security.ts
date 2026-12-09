@@ -67,6 +67,44 @@ try {
   const cookie = `miyomi_session=${token}`;
   const json = { 'Content-Type': 'application/json' };
 
+  await check('public theme API exposes only the selected theme and hides preview metadata', async () => {
+    sqlite.exec(`
+      INSERT INTO themes (id, name, slug, is_active, is_seasonal, active_from, active_to, preview_image, assets)
+      VALUES ('unreleased', 'A Draft', 'draft', 0, 0, NULL, NULL, 'draft-preview', '{"logo":"draft-logo"}'),
+             ('seasonal', 'B Seasonal', 'seasonal', 0, 1, '2025-11-15', '2026-02-28', 'seasonal-preview', NULL),
+             ('live', 'C Live', 'live', 1, 0, NULL, NULL, 'live-preview', '{"logo":"live-logo","previewImage":"nested-preview"}');
+    `);
+    const fetchThemes = async () => {
+      const res = await request('/api/themes');
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('cache-control') ?? '', /no-store/);
+      return (await res.json() as { data: Array<Record<string, unknown>> }).data;
+    };
+    const publicThemes = await fetchThemes();
+    assert.deepEqual(publicThemes.map(theme => theme.id), ['live']);
+    assert.deepEqual(publicThemes[0].assets, { logo: 'live-logo' });
+    assert.equal(publicThemes[0].previewImage, undefined);
+    assert.equal(publicThemes[0].activeFrom, undefined);
+    assert.equal((await request('/api/admin/themes')).status, 401);
+    const admin = await request('/api/admin/themes', { headers: { Cookie: cookie } });
+    assert.equal(admin.status, 200);
+    assert.match(await admin.text(), /draft-preview/);
+
+    sqlite.exec("UPDATE themes SET is_active = 0 WHERE id = 'live'");
+    const OriginalDate = Date;
+    try {
+      for (const [date, expected] of [['2026-01-02', ['seasonal']], ['2026-07-01', []]] as const) {
+        globalThis.Date = class extends OriginalDate {
+          constructor() { super(date + 'T12:00:00Z'); }
+        } as DateConstructor;
+        assert.deepEqual((await fetchThemes()).map(theme => theme.id), expected);
+      }
+    } finally {
+      globalThis.Date = OriginalDate;
+      sqlite.exec("DELETE FROM themes WHERE id IN ('unreleased', 'seasonal', 'live')");
+    }
+  });
+
   console.log('\n== Regressions from phase 2 ==');
   await check('saving a group with an UNCHANGED member list succeeds', async () => {
     const res = await request('/api/admin/groups/grp', {

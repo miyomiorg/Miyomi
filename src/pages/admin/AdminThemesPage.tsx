@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Palette, Plus, ChevronDown, ChevronUp, Sparkles, Snowflake, Leaf, Cherry, Settings, CloudRain, Pencil, Trash2, Save, FileJson, Copy } from 'lucide-react';
 import { AdminButton, AdminInput, AdminFormField, AdminSelect, StatusBadge, EmptyState, AdminTextarea } from '@/components/admin/AdminFormElements';
-import { useThemeEngineContext, type ThemeMode, type ParticleConfig, type ThemeAssets, type ThemeCssVariables, type ThemeRecord } from '@/hooks/useThemeEngine';
+import { mapTableToTheme, useThemeEngineContext, type ThemeMode, type ParticleConfig, type ThemeAssets, type ThemeCssVariables, type ThemeRecord } from '@/hooks/useThemeEngine';
 import { adminThemesApi } from '@/services/api';
 import { useResourceAccess } from '@/hooks/useAdmin';
 import { toast } from 'sonner';
@@ -276,7 +276,19 @@ function ThemePreview({ theme, isActive }: { theme: ThemeRecord; isActive: boole
 
 export function AdminThemesPage() {
   const engine = useThemeEngineContext();
-  const { themes, activeTheme, themeMode, activateTheme, deactivateTheme, setThemeMode, refetch } = engine;
+  const { activeTheme, themeMode, activateTheme, deactivateTheme, setThemeMode, refetch: refetchPublished } = engine;
+  const [themes, setThemes] = useState<ThemeRecord[]>([]);
+  const loadCatalog = useCallback(async () => {
+    const rows = await adminThemesApi.list();
+    setThemes(rows.map(mapTableToTheme));
+  }, []);
+  useEffect(() => {
+    void loadCatalog().catch(() => toast.error('Could not load the admin theme catalog'));
+  }, [loadCatalog]);
+
+  async function refetch() {
+    await Promise.all([loadCatalog(), refetchPublished()]);
+  }
   const { canWrite, canDelete, writeTitle, deleteTitle } = useResourceAccess('themes');
   const [builderOpen, setBuilderOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -314,6 +326,7 @@ export function AdminThemesPage() {
     setActivatingId(themeId);
     try {
       await activateTheme(themeId);
+      await loadCatalog();
       toast.success('Theme activated!');
     } catch (err) {
       toast.error('Failed to activate theme');
@@ -326,6 +339,7 @@ export function AdminThemesPage() {
     setActivatingId(themeId);
     try {
       await deactivateTheme(themeId);
+      await loadCatalog();
       toast.success('Theme deactivated');
     } catch (err) {
       toast.error('Failed to deactivate theme');
