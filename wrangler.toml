@@ -53,10 +53,9 @@ migrations_dir = "worker/db/drizzle"
 # drizzle.config.ts, so both tools share one local database.
 
 # ── Media storage ──────────────────────────────────────────────────
-# No R2 binding. Miyomi scrapes content from source, so it hosts no
-# media itself. If uploads are ever needed, use the external self-hosted
-# Google Drive CDN — see worker/lib/cdn.ts and DEVELOPERS.md → "Media / CDN".
-# That needs the CDN_BASE_URL + CDN_API_KEY secrets (not a storage binding).
+[[r2_buckets]]
+binding = "MIYOMI_MEDIA"
+bucket_name = "miyomi"
 
 # ── Config ──────────────────────────────────────────────────────────
 # ONE PLACE RULE: All non-secret configuration lives here in [vars].

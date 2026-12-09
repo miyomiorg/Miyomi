@@ -38,7 +38,7 @@ it('waits for an explicit upload click, then hands the hosted URL to the editor'
     await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(container.textContent).toContain('even if the article is a draft');
-    await act(async () => button('Upload to ImgBB').click());
+    await act(async () => button('Upload image').click());
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/article-images', expect.objectContaining({ method: 'POST', credentials: 'same-origin' }));
     expect(onUploaded).toHaveBeenCalledWith({ url, width: 1200, height: 675, alt: '' });
@@ -54,7 +54,7 @@ it('gives a safe markup fallback when the raw editor cannot insert at the caret'
     const file = container.querySelector<HTMLInputElement>('input[type=file]')!;
     Object.defineProperty(file, 'files', { value: [new File(['test'], 'cover.png', { type: 'image/png' })] });
     await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })));
-    await act(async () => button('Upload to ImgBB').click());
+    await act(async () => button('Upload image').click());
     expect(container.querySelector('textarea')?.value).toContain(url);
     expect(button('Copy image HTML')).toBeTruthy();
     expect(articleImageHtml({ url, alt: '<A & "B">', width: 1, height: 1 })).toContain('alt="&lt;A &amp; &quot;B&quot;&gt;"');

@@ -14,7 +14,8 @@ articleImagesRouter.post('/',
   }),
   async c => {
     const key = c.env.IMGBB_API_KEY?.trim();
-    if (!key) return fail(c, 503, 'Image uploads are not configured. You can still paste an image URL.');
+    const bucket = c.env.MIYOMI_MEDIA;
+    if (!bucket && !key) return fail(c, 503, 'Image uploads are not configured. You can still paste an image URL.');
     if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('multipart/form-data;')) {
       return fail(c, 415, 'Choose a PNG, JPEG or WebP image to upload.');
     }
@@ -44,10 +45,18 @@ articleImagesRouter.post('/',
     }
 
     try {
-      return ok(c, await uploadArticleImage(file, extension, key), 201);
+      if (bucket) {
+        const path = 'articles/' + crypto.randomUUID() + '.' + extension;
+        const object = await bucket.put(path, file.stream(), {
+          httpMetadata: { contentType: file.type, cacheControl: 'public, max-age=31536000, immutable' },
+        });
+        if (!object) throw new Error('Storage rejected image');
+        return ok(c, { url: 'https://cdn.miyomi.app/' + path }, 201);
+      }
+      return ok(c, await uploadArticleImage(file, extension, key!), 201);
     } catch {
       // Provider errors can contain the credential-bearing request URL.
-      return fail(c, 502, 'ImgBB did not complete the upload. Try again or paste an image URL.');
+      return fail(c, 502, 'Image upload failed. Try again or paste an image URL.');
     }
   },
 );

@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
+import { optimizeArticleImage } from '@/lib/optimizeArticleImage';
 import { http } from '@/services/api/http';
 import { AdminButton } from './AdminFormElements';
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const FORMATS = ['image/png', 'image/jpeg', 'image/webp'];
-export type UploadedArticleImage = { url: string; width: number; height: number; alt: string };
+export type UploadedArticleImage = { url: string; width?: number; height?: number; alt: string };
 
 function attr(text: string) {
     return text.replace(/[&"<>]/g, x => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[x]!);
@@ -50,9 +51,11 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
         setMessage('');
         let image: UploadedArticleImage | undefined;
         try {
+            const prepared = await optimizeArticleImage(file);
+            if (!mounted.current) return;
             const body = new FormData();
             // The server verifies MIME and bytes; strip the local filename here too.
-            body.append('image', file, 'article-image');
+            body.append('image', prepared, 'article-image');
             const response = await http.postForm<Omit<UploadedArticleImage, 'alt'>>('/admin/article-images', body);
             if (!mounted.current) return;
             image = { ...response, alt: alt.trim() };
@@ -61,7 +64,8 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
             if (onUploaded(image)) {
                 setOpen(false);
                 setAlt('');
-                setMessage('Image added.');
+                const saved = Math.floor((1 - prepared.size / file.size) * 100);
+                setMessage(prepared === file || saved < 1 ? 'Image added.' : `Image added. WebP saved ${saved}%.`);
             } else {
                 setMessage('Uploaded. Copy the image HTML and paste it between elements.');
             }
@@ -115,10 +119,13 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
                         value={alt} disabled={busy} maxLength={200} onChange={e => setAlt(e.target.value)} />
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
-                    PNG, JPEG or WebP, up to 8 MB. Anyone with the ImgBB link can see the image once uploaded, even if the article is a draft.
+                    PNG, JPEG or WebP up to 8 MB. Your browser uses WebP when it saves space.
+                </p>
+                <p className="text-sm text-[var(--text-primary)]">
+                    <strong>Uploads are public.</strong> Anyone with the link can view this image immediately, even if the article is a draft.
                 </p>
                 <AdminButton type="button" disabled={!file || busy} onClick={() => void upload()}>
-                    {busy ? 'Uploading…' : 'Upload to ImgBB'}
+                    {busy ? 'Processing image…' : 'Upload image'}
                 </AdminButton>
                 {result && <div className="space-y-2">
                     <a className="text-sm underline" href={result.url} target="_blank" rel="noreferrer">Open hosted image</a>

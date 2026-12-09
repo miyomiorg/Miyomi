@@ -27,6 +27,7 @@ export interface Bindings {
   SESSION_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
   CF_API_TOKEN?: string;
+  MIYOMI_MEDIA?: R2Bucket;
   IMGBB_API_KEY?: string;
   CF_ZONE_ID?: string;
   /** Optional Cloudflare zone tag (falls back to CF_ZONE_ID) */
