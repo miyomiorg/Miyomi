@@ -382,7 +382,7 @@ export function AdminRichTextEditor({
     /* ── TipTap editor ── */
     const editor = useEditor({
         extensions: [
-            StarterKit.configure({ codeBlock: { HTMLAttributes: { class: 'code-block' } } }),
+            StarterKit.configure({ link: false, underline: false, codeBlock: { HTMLAttributes: { class: 'code-block' } } }),
             Underline,
             ImageExt.configure({ inline: true, allowBase64: true }),
             Youtube.configure({ controls: false }),
