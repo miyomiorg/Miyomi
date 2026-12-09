@@ -16,7 +16,9 @@ export function articleImageHtml({ url, alt }: UploadedArticleImage) {
     return `<img src="${attr(url)}" alt="${attr(alt)}" loading="lazy">`;
 }
 
-export function AdminArticleImageUpload({ label, onUploaded }: {
+export function AdminArticleImageUpload({ label, onUploaded, thumbnail = false, onRemove }: {
+    thumbnail?: boolean;
+    onRemove?: () => void;
     label: string;
     onUploaded: (image: UploadedArticleImage) => boolean;
 }) {
@@ -51,7 +53,7 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
         setMessage('');
         let image: UploadedArticleImage | undefined;
         try {
-            const prepared = await optimizeArticleImage(file);
+            const prepared = await optimizeArticleImage(file, thumbnail);
             if (!mounted.current) return;
             const body = new FormData();
             // The server verifies MIME and bytes; strip the local filename here too.
@@ -65,7 +67,9 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
                 setOpen(false);
                 setAlt('');
                 const saved = Math.floor((1 - prepared.size / file.size) * 100);
-                setMessage(prepared === file || saved < 1 ? 'Image added.' : `Image added. WebP saved ${saved}%.`);
+                if (thumbnail) {
+                    setMessage(`Thumbnail added. ${Math.ceil(prepared.size / 1024)} KB${saved ? ' (' + saved + '% smaller)' : ''}.`);
+                } else setMessage(prepared === file || saved < 1 ? 'Image added.' : `Image added. WebP saved ${saved}%.`);
             } else {
                 setMessage('Uploaded. Copy the image HTML and paste it between elements.');
             }
@@ -97,6 +101,15 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
             }} disabled={busy} aria-expanded={open} aria-controls={id}>
                 {open ? <X className="w-4 h-4" /> : <Upload className="w-4 h-4" />} {open ? 'Close upload' : label}
             </AdminButton>
+            {onRemove && !open && (
+                <button type="button" disabled={busy} className="block text-sm underline text-[var(--text-secondary)]"
+                    onClick={() => {
+                        onRemove();
+                        setMessage('Thumbnail removed from this post. The hosted file is still available.');
+                    }}>
+                    Remove thumbnail
+                </button>
+            )}
             {open && <div id={id} className="space-y-3 rounded-lg border border-[var(--divider)] bg-[var(--bg-elev-1)] p-3">
                 <input ref={picker} type="file" accept={FORMATS.join(',')} hidden onChange={e => {
                     choose(e.currentTarget.files?.[0]);
@@ -119,7 +132,9 @@ export function AdminArticleImageUpload({ label, onUploaded }: {
                         value={alt} disabled={busy} maxLength={200} onChange={e => setAlt(e.target.value)} />
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
-                    PNG, JPEG or WebP up to 8 MB. Your browser uses WebP when it saves space.
+                    PNG, JPEG or WebP up to 8 MB. {thumbnail
+                        ? 'Thumbnails are optimized to 300 KB or less. Animated images may become still covers.'
+                        : 'Your browser uses WebP when it saves space.'}
                 </p>
                 <p className="text-sm text-[var(--text-primary)]">
                     <strong>Uploads are public.</strong> Anyone with the link can view this image immediately, even if the article is a draft.

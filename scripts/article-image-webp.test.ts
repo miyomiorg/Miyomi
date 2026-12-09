@@ -45,3 +45,17 @@ it('skips existing WebP and animation control chunks before decoding', async () 
     }
     expect(decode).not.toHaveBeenCalled();
 });
+
+it('recompresses large WebP thumbnails but keeps body WebP files intact', async () => {
+    const source = new File([new Uint8Array(500_000)], 'large.webp', { type: 'image/webp' });
+    const output = new Blob([new Uint8Array(220_000)], { type: 'image/webp' });
+    mockEncoder(output);
+    expect(await optimizeArticleImage(source, true)).toBe(output);
+    expect(await optimizeArticleImage(source)).toBe(source);
+});
+
+it('blocks an oversized thumbnail if compression fails', async () => {
+    mockEncoder(null);
+    const source = new File([new Uint8Array(400_000)], 'large.webp', { type: 'image/webp' });
+    await expect(optimizeArticleImage(source, true)).rejects.toThrow('300 KB');
+});

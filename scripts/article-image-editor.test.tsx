@@ -61,6 +61,11 @@ it('saves an inserted body image and replacement thumbnail, retaining uploads co
             status: 'draft', content: expect.stringContaining('body.png'),
             thumbnailUrl: 'https://i.ibb.co/test/second-cover.png', ogImageUrl: null,
         }));
+        await click('Remove thumbnail');
+        await click('Save Draft');
+        expect(adminBlogApi.update).toHaveBeenLastCalledWith('test', expect.objectContaining({
+            thumbnailUrl: null, thumbnailAlt: null, content: expect.stringContaining('body.png'),
+        }));
     } finally {
         await act(async () => root.unmount());
         container.remove();
