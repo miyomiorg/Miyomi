@@ -60,15 +60,14 @@ Miyomi operates strictly as a directory:
 
 _If something indexed here infringes copyright or should not be listed, please [let us know](/issues)._
 
-## License & Trademark
+## License and branding
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for the full terms.
+Miyomi's original material is All Rights Reserved. See [LICENSE](LICENSE)
+for the written-permission policy, third-party terms, and earlier releases.
 
-### Brand & Trademark Policy
-The name **Miyomi**, our logos, and related visual assets are reserved assets of the **Miyomi Team**. 
-* You **may** fork, modify, and host this code in accordance with the AGPLv3.
-* You **may NOT** use the name "Miyomi" or our official branding for your hosted deployment, public clones, or commercial forks without explicit permission. Modified versions must be clearly rebranded under a completely different name.
-
+The Miyomi name, logos, and official visual identity belong to their
+respective rights holders. Contact the Miyomi team before using the official
+branding for an independent project or deployment.
 
 ## Support the Project 💖
 

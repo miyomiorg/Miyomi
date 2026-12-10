@@ -33,8 +33,9 @@ npm run verify:worker             # API suite (needs a running local Worker)
 - Never commit secrets: `.env`, `.dev.vars`, and database dumps are gitignored.
   Server secrets live in Cloudflare (`wrangler secret`).
 - Keep pull requests focused and small; describe what changed and why.
-- This project is licensed under the **AGPL-3.0** (see [LICENSE](LICENSE)).
-  Your contributions are licensed under the same terms.
+- Before sending a code contribution, contact the Miyomi team to agree in
+  writing on the terms for that contribution. You can report bugs and suggest
+  improvements through GitHub issues.
 
 ## Community
 
