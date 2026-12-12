@@ -1,22 +1,22 @@
 import { Hono } from 'hono';
 import { fail, ok, requireAdmin, requireMinRole, type AppEnv } from '../../lib/http.ts';
 
-/**
- * GET /admin/analytics?days=7|14|30 — Cloudflare zone analytics for the
- * admin dashboard. Pulls from the Cloudflare GraphQL Analytics API using the
- * CF_API_TOKEN + CF_ZONE_ID secrets/vars.
- *
- * Sources:
- *  - httpRequests1dGroups (any range): traffic totals/series + countryMap /
- *    browserMap / threatPathingMap breakdowns (maps are the only per-dimension
- *    data available on the 1d dataset for zones).
- *  - httpRequestsAdaptiveGroups (≈7-day retention): top pages, device types,
- *    and OS families (sampled `visits`).
- */
-export const analyticsRouter = new Hono<AppEnv>();
+import type { AnalyticsData, TrafficRow } from '../../../src/services/api/types.ts';
 
-const GRAPHQL = `
-query MiyomiAnalytics($zone: String!, $start: Date!, $end: Date!, $adaptiveStart: DateTime!, $adaptiveEnd: DateTime!) {
+export const analyticsRouter = new Hono<AppEnv>();
+const DAY = 86_400_000;
+
+export function reportingWindows(days: number, now = Date.now()) {
+  const end = Math.floor(now / DAY) * DAY;
+  const date = (offset: number) => new Date(end - offset * DAY).toISOString().slice(0, 10);
+  return {
+    current: { start: date(days), end: date(1) },
+    previous: { start: date(days * 2), end: date(days + 1) },
+    recent: { start: date(7), end: date(1) },
+  };
+}
+
+const daily = `query Daily($zone: String!, $start: Date!, $end: Date!) {
   viewer {
     zones(filter: { zoneTag: $zone }) {
       series: httpRequests1dGroups(filter: { date_geq: $start, date_leq: $end }, limit: 10000, orderBy: [date_ASC]) {
@@ -26,35 +26,42 @@ query MiyomiAnalytics($zone: String!, $start: Date!, $end: Date!, $adaptiveStart
           requests pageViews bytes cachedRequests cachedBytes threats
           encryptedRequests encryptedBytes
           countryMap { clientCountryName requests bytes threats }
-          browserMap { uaBrowserFamily pageViews }
           threatPathingMap { threatPathingName requests }
         }
-      }
-      pages: httpRequestsAdaptiveGroups(filter: { datetime_geq: $adaptiveStart, datetime_leq: $adaptiveEnd }, limit: 10000) {
-        dimensions { clientRequestPath }
-        sum { visits edgeResponseBytes }
-      }
-      devices: httpRequestsAdaptiveGroups(filter: { datetime_geq: $adaptiveStart, datetime_leq: $adaptiveEnd }, limit: 10000) {
-        dimensions { clientDeviceType }
-        sum { visits }
-      }
-      oss: httpRequestsAdaptiveGroups(filter: { datetime_geq: $adaptiveStart, datetime_leq: $adaptiveEnd }, limit: 10000) {
-        dimensions { userAgentOS }
-        sum { visits }
       }
     }
   }
 }`;
 
-const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+// Only static, internal field lists enter these queries. Keep plan-dependent
+// dimensions isolated so a denied field cannot break the daily overview.
+function groups(name: string, dimensions: string, limit = 100, filter = '') {
+  return `${name}: httpRequestsAdaptiveGroups(
+    filter: { datetime_geq: $start, datetime_lt: $end, requestSource: "eyeball" ${filter} }
+    limit: ${limit}, orderBy: [count_DESC]
+  ) { dimensions { ${dimensions} } count sum { edgeResponseBytes } }`;
+}
+
+function adaptive(fields: string) {
+  return `query Recent($zone: String!, $start: DateTime!, $end: DateTime!) {
+    viewer { zones(filter: { zoneTag: $zone }) { ${fields} } }
+  }`;
+}
+
+const clients = adaptive([
+  groups('browsers', 'userAgentBrowser'),
+  groups('devices', 'clientDeviceType'),
+  groups('oss', 'userAgentOS'),
+].join('\n'));
 
 interface CfRow {
+  count?: number;
   dimensions?: Record<string, string>;
   sum?: Record<string, unknown>;
   uniq?: Record<string, unknown>;
 }
 
-/** Aggregate map-elements (countryMap/browserMap/threatPathingMap) across days. */
+/** Aggregate map-elements (countryMap/threatPathingMap) across days. */
 function aggregateMaps<T>(
   series: CfRow[],
   field: string,
@@ -80,8 +87,10 @@ const sortDesc = (map: Map<string, Record<string, number>>, metric: string) =>
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 
-export function mapZoneAnalytics(zone: { series?: CfRow[]; pages?: CfRow[]; devices?: CfRow[]; oss?: CfRow[] }, days: number) {
-  const series = (zone?.series ?? []).map((r) => ({
+type Zone = Record<string, CfRow[]>;
+
+function summarize(rows: CfRow[]) {
+  const series = rows.map((r) => ({
     date: r.dimensions?.date ?? '',
     uniques: num(r.uniq?.uniques),
     requests: num(r.sum?.requests),
@@ -94,8 +103,43 @@ export function mapZoneAnalytics(zone: { series?: CfRow[]; pages?: CfRow[]; devi
     threats: num(r.sum?.threats),
   }));
 
-  const sumOf = (metric: string) => series.reduce((acc, r) => acc + (r as unknown as Record<string, number>)[metric], 0);
+  const sumOf = (metric: Exclude<keyof typeof series[number], 'date'>) =>
+    series.reduce((acc, r) => acc + r[metric], 0);
 
+  const totals = {
+    avgDailyUniques: series.length ? sumOf('uniques') / series.length : 0,
+    requests: sumOf('requests'),
+    pageViews: sumOf('pageViews'),
+    bytes: sumOf('bytes'),
+    cachedRequests: sumOf('cachedRequests'),
+    cachedBytes: sumOf('cachedBytes'),
+    encryptedRequests: sumOf('encryptedRequests'),
+    threats: sumOf('threats'),
+  };
+  return { series, totals };
+}
+
+const image = /\.(?:avif|gif|jpe?g|png|svg|webp|ico|bmp)$/i;
+const page = /^\/(?:software|extensions|guides|blog)(?:\/[^/]+)?\/?$|^\/(?:about|donate|faq|search|contribute|submit-guide|privacy-policy)?\/?$/i;
+
+function ranked(rows: CfRow[] | undefined, key: (r: CfRow) => string | undefined, limit = 12) {
+  if (!rows) return null;
+  const counts = new Map<string, TrafficRow>();
+  for (const row of rows) {
+    const name = key(row);
+    if (!name) continue;
+    const item = counts.get(name) ?? { name, requests: 0, bytes: 0 };
+    item.requests += num(row.count);
+    item.bytes += num(row.sum?.edgeResponseBytes);
+    counts.set(name, item);
+  }
+  return [...counts.values()].sort((a, b) => b.requests - a.requests).slice(0, limit);
+}
+
+export function mapZoneAnalytics(zone: Zone, days: number, windows = reportingWindows(days)): AnalyticsData {
+  const { series, totals } = summarize(zone.series);
+  const complete = series.length === days && zone.previous?.length === days;
+  const previous = complete ? summarize(zone.previous).totals : null;
   const countries = sortDesc(
     aggregateMaps(zone?.series ?? [], 'countryMap', (e) => (typeof e.clientCountryName === 'string' ? e.clientCountryName : null), [
       ['requests', (e) => num(e.requests)],
@@ -105,59 +149,93 @@ export function mapZoneAnalytics(zone: { series?: CfRow[]; pages?: CfRow[]; devi
     'requests',
   ).slice(0, 12).map(([code, v]) => ({ code, requests: v.requests, bytes: v.bytes, threats: v.threats }));
 
-  const browsers = sortDesc(
-    aggregateMaps(zone?.series ?? [], 'browserMap', (e) => (typeof e.uaBrowserFamily === 'string' ? e.uaBrowserFamily : null), [
-      ['pageViews', (e) => num(e.pageViews)],
-    ]),
-    'pageViews',
-  ).slice(0, 8).map(([family, v]) => ({ family, pageViews: v.pageViews }));
-
   const threatPathing = sortDesc(
     aggregateMaps(zone?.series ?? [], 'threatPathingMap', (e) => (typeof e.threatPathingName === 'string' ? e.threatPathingName : null), [
       ['requests', (e) => num(e.requests)],
     ]),
     'requests',
-  ).slice(0, 8).map(([name, v]) => ({ name, requests: v.requests }));
+  ).map(([name, v]) => ({ name, requests: v.requests }));
 
-  // Adaptive (≈last 7 days): filter bot/cdn noise, rank by sampled visits.
-  const rank = (rows: CfRow[] | undefined, dim: string) =>
-    (rows ?? [])
-      .map((r) => ({ key: r.dimensions?.[dim] ?? '', visits: num(r.sum?.visits) }))
-      .filter((r) => r.key)
-      .sort((a, b) => b.visits - a.visits);
-
-  const pages = (zone?.pages ?? [])
-    .map((r) => ({
-      path: r.dimensions?.clientRequestPath ?? '',
-      visits: num(r.sum?.visits),
-      bytes: num(r.sum?.edgeResponseBytes),
-    }))
-    .filter((r) => r.path && !r.path.startsWith('/cdn-cgi/'))
-    .sort((a, b) => b.visits - a.visits)
-    .slice(0, 12);
-
-  const devices = rank(zone?.devices, 'clientDeviceType').slice(0, 8).map((r) => ({ type: r.key, visits: r.visits }));
-  const oss = rank(zone?.oss, 'userAgentOS').slice(0, 8).map((r) => ({ name: r.key, visits: r.visits }));
-
-  return {
-    days,
-    totals: {
-      uniques: sumOf('uniques'),
-      requests: sumOf('requests'),
-      pageViews: sumOf('pageViews'),
-      bytes: sumOf('bytes'),
-      cachedRequests: sumOf('cachedRequests'),
-      cachedBytes: sumOf('cachedBytes'),
-      encryptedRequests: sumOf('encryptedRequests'),
-      encryptedBytes: sumOf('encryptedBytes'),
-      threats: sumOf('threats'),
-    },
-    series,
-    countries,
-    browsers,
-    threatPathing,
-    adaptive: { pages, devices, oss },
+  const path = (r: CfRow) => r.dimensions?.clientRequestPath?.split(/[?#]/)[0] || '';
+  const dim = (key: string) => (r: CfRow) => r.dimensions?.[key] || 'Unknown';
+  const referrers = ranked(zone.links, r => {
+    if (!image.test(path(r))) return;
+    const host = r.dimensions?.clientRefererHost?.toLowerCase().replace(/\.$/, '');
+    if (!host || !host.includes('.') || host === 'miyomi.app' || host.endsWith('.miyomi.app')) return;
+    return host;
+  });
+  const publicPath = (r: CfRow) => {
+    const value = path(r);
+    if (page.test(value) && !/\.[^/]+\/?$/.test(value)) return value;
   };
+  const reportedCrawlers = ranked(zone.browsers, r => {
+    const family = r.dimensions?.userAgentBrowser || '';
+    return /bot|spider|crawler|facebookexternalhit/i.test(family) ? family : undefined;
+  });
+  const baseline = series.map(d => d.requests).sort((a, b) => a - b);
+  const middle = Math.floor(baseline.length / 2);
+  const median = baseline.length % 2 ? baseline[middle] : (baseline[middle - 1] + baseline[middle]) / 2;
+  const spikes = median > 0 ? series.filter(d => d.requests >= median * 3).map(d => d.date) : [];
+  return {
+    days, windows, totals, previous, series, countries, threatPathing, spikes,
+    adaptive: {
+      pages: ranked(zone.paths, publicPath),
+      automatedPaths: ranked(zone.automated, publicPath),
+      images: ranked(zone.paths, r => image.test(path(r)) ? path(r) : undefined),
+      referrers,
+      devices: ranked(zone.devices, dim('clientDeviceType')),
+      browsers: ranked(zone.browsers, dim('userAgentBrowser')),
+      oss: ranked(zone.oss, dim('userAgentOS')),
+      reportedCrawlers,
+      bots: ranked(zone.bots, dim('botManagementDecision')),
+      actions: ranked(zone.actions, r => {
+        const action = r.dimensions?.securityAction;
+        return action && /^(block|(?:managed_?|js_?)?challenge)$/i.test(action) ? action : undefined;
+      }),
+    },
+  };
+}
+
+export async function fetchAnalytics(token: string, zone: string, days: number) {
+  const windows = reportingWindows(days);
+  const recent = {
+    start: windows.recent.start + 'T00:00:00Z',
+    end: new Date(Date.parse(windows.recent.end) + DAY).toISOString(),
+  };
+  async function query(query: string, range = recent): Promise<Zone> {
+    const response = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables: { zone, ...range } }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error('Cloudflare request failed');
+    }
+    const body = await response.json() as { errors?: unknown[]; data?: { viewer?: { zones?: Zone[] } } };
+    const result = body.data?.viewer?.zones?.[0];
+    if (body.errors?.length || !result) throw new Error('Cloudflare data unavailable');
+    return result;
+  }
+
+  const optional = (request: Promise<Zone>) => request.catch((): Zone => ({}));
+  const [current, prior, detail, paths, bots, security, links, automated] = await Promise.all([
+    query(daily, windows.current),
+    optional(query(daily, windows.previous)),
+    optional(query(clients)),
+    optional(query(adaptive(groups('paths', 'clientRequestPath', 5000,
+      'edgeResponseStatus_geq: 200, edgeResponseStatus_lt: 300')))),
+    optional(query(adaptive(groups('bots', 'botManagementDecision')))),
+    optional(query(adaptive(groups('actions', 'securityAction')))),
+    optional(query(adaptive(groups('links', 'clientRefererHost clientRequestPath', 2500,
+      'edgeResponseStatus_geq: 200, edgeResponseStatus_lt: 300')))),
+    // Bot scores 1–29 cover automated and likely automated requests. Zero is unscored.
+    optional(query(adaptive(groups('automated', 'clientRequestPath', 1000,
+      'botScore_geq: 1, botScore_leq: 29, edgeResponseStatus_geq: 200, edgeResponseStatus_lt: 300')))),
+  ]);
+  if (!current.series?.length) throw new Error('No daily data');
+  return mapZoneAnalytics({ ...current, previous: prior.series, ...detail, ...paths, ...bots, ...security, ...links, ...automated }, days, windows);
 }
 
 analyticsRouter.get('/', requireAdmin(), requireMinRole('admin'), async (c) => {
@@ -167,52 +245,11 @@ analyticsRouter.get('/', requireAdmin(), requireMinRole('admin'), async (c) => {
     const zoneId = env.CF_ZONE_ID;
     if (!token || !zoneId) return fail(c, 500, 'Cloudflare analytics credentials not configured');
 
-    const daysRaw = parseInt(c.req.query('days') || '7', 10);
-    const days = Math.min(Math.max(Number.isFinite(daysRaw) ? daysRaw : 7, 1), 30);
-
-    const end = new Date();
-    const start = new Date(Date.now() - (days - 1) * 86_400_000);
-    // Adaptive analytics retains ≈7 days; keep its window within the range.
-    const adaptiveEnd = new Date();
-    const adaptiveStart = new Date(Math.max(start.getTime(), Date.now() - 6 * 86_400_000));
-
-    const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        query: GRAPHQL,
-        variables: {
-          zone: zoneId,
-          start: isoDate(start),
-          end: isoDate(end),
-          adaptiveStart: adaptiveStart.toISOString(),
-          adaptiveEnd: adaptiveEnd.toISOString(),
-        },
-      }),
-    });
-
-    if (!res.ok) {
-      console.error('[analytics] Cloudflare GraphQL HTTP', res.status, (await res.text()).slice(0, 300));
-      return fail(c, 502, 'Failed to query Cloudflare analytics');
-    }
-
-    const body = (await res.json()) as {
-      errors?: Array<{ message: string }>;
-      data?: { viewer?: { zones?: Array<{ series?: CfRow[]; pages?: CfRow[]; devices?: CfRow[]; oss?: CfRow[] }> } };
-    };
-    if (body.errors?.length) {
-      console.error('[analytics] GraphQL errors:', JSON.stringify(body.errors.slice(0, 3)));
-      return fail(c, 502, `Cloudflare analytics error: ${body.errors[0].message}`);
-    }
-
-    const zone = body.data?.viewer?.zones?.[0];
-    c.header('Cache-Control', 'private, max-age=300');
-    return ok(c, mapZoneAnalytics(zone ?? {}, days));
-  } catch (error) {
-    console.error('[analytics] failed:', error);
-    return fail(c, 500, 'Failed to fetch analytics');
+    const range = Number(c.req.query('days'));
+    const days = range === 14 || range === 30 ? range : 7;
+    c.header('Cache-Control', 'private, no-store');
+    return ok(c, await fetchAnalytics(token, zoneId, days));
+  } catch {
+    return fail(c, 502, 'Cloudflare analytics unavailable. Check the zone, token permissions and query limits.');
   }
 });
