@@ -1,3 +1,4 @@
+import { useDetailTitle } from '../hooks/usePageTitle';
 import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBlogPost } from '@/hooks/useBlogPost';
@@ -16,6 +17,7 @@ import { toast } from 'sonner';
 export function BlogDetailPage({ onNavigate }: { onNavigate?: (path: string) => void }) {
     const { slug } = useParams<{ slug: string }>();
     const { post, loading, error } = useBlogPost(slug, { incrementView: true, requirePublished: true });
+    useDetailTitle('blog', loading, post?.title, post?.seo_title, error);
     const { posts: relatedPostsRaw } = useBlogPosts({
         category: post?.category,
         limit: 4,
@@ -33,7 +35,7 @@ export function BlogDetailPage({ onNavigate }: { onNavigate?: (path: string) => 
         if (post?.slug && slug !== post.slug) {
             const search = window.location.search || '';
             const hash = window.location.hash || '';
-            window.history.replaceState(null, '', `/blog/${post.slug}${search}${hash}`);
+            window.history.replaceState(window.history.state, '', `/blog/${post.slug}${search}${hash}`);
         }
     }, [post?.slug, slug]);
 

@@ -78,6 +78,7 @@ function toGuideData(row: Tables<'guides'>): GuideData {
   return {
     id: row.id,
     title: row.title,
+    seoTitle: row.seo_title,
     slug: row.slug || row.id,
     content: row.content || row.content_html || '',
     category: row.category || 'Uncategorized',

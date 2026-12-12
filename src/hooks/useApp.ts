@@ -17,6 +17,7 @@ export function useApp(appId: string): { app: AppData | null; loading: boolean }
 
     return {
       id: data.id,
+      seoTitle: data.seo_title,
       moderatorNote: data.moderator_note,
       noteSeverity: data.note_severity,
       noticeSticky: data.notice_sticky,

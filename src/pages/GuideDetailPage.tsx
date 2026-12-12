@@ -1,3 +1,4 @@
+import { useDetailTitle } from '../hooks/usePageTitle';
 import { ArrowLeft, BookOpen, Clock, Tag, List, ThumbsUp, ThumbsDown, X, ChevronRight } from 'lucide-react';
 import { m as motion, AnimatePresence } from 'motion/react';
 import { useEffect, useState, useMemo, useRef } from 'react';
@@ -20,6 +21,7 @@ export function GuideDetailPage({ slug: propSlug, onNavigate }: GuideDetailPageP
   const slug = propSlug || params.slug;
   const [guide, setGuide] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  useDetailTitle('guides', loading, guide?.title, guide?.seoTitle);
   const [toc, setToc] = useState<{ id: string; text: string; level: number }[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const [showMobileToc, setShowMobileToc] = useState(false);
@@ -63,7 +65,7 @@ export function GuideDetailPage({ slug: propSlug, onNavigate }: GuideDetailPageP
     if (guide?.slug && slug !== guide.slug) {
       const search = window.location.search || '';
       const hash = window.location.hash || '';
-      window.history.replaceState(null, '', `/guides/${guide.slug}${search}${hash}`);
+      window.history.replaceState(window.history.state, '', `/guides/${guide.slug}${search}${hash}`);
     }
   }, [guide?.slug, slug]);
 

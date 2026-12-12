@@ -1,3 +1,4 @@
+import { useDetailTitle } from '../hooks/usePageTitle';
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { ArrowLeft, Download, Copy, Github, Globe, Calendar, Heart, Star, Clock, PlayCircle, BookOpen, ExternalLink } from 'lucide-react';
@@ -71,6 +72,7 @@ interface ExtensionDetailPageProps {
 export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetailPageProps) {
   const [installOpen, setInstallOpen] = useState(false);
   const { extension, loading: extensionLoading } = useExtension(extensionId);
+  useDetailTitle('extensions', extensionLoading, extension?.name, extension?.seoTitle);
   const { apps: allApps, loading: appsLoading } = useAppMeta();
 
   // Smart redirect: if accessed via UUID/ID instead of slug, update URL to canonical slug
@@ -78,7 +80,7 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
     if (extension?.slug && extensionId !== extension.slug) {
       const search = window.location.search || '';
       const hash = window.location.hash || '';
-      window.history.replaceState(null, '', `/extensions/${extension.slug}${search}${hash}`);
+      window.history.replaceState(window.history.state, '', `/extensions/${extension.slug}${search}${hash}`);
     }
   }, [extension?.slug, extensionId]);
 

@@ -1,3 +1,4 @@
+import { useDetailTitle } from '../hooks/usePageTitle';
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import { ArrowLeft, Download, Github, Globe, PlayCircle, BookOpen, GitFork, ExternalLink } from 'lucide-react';
@@ -79,6 +80,7 @@ interface AppDetailPageProps {
 
 export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
   const { app, loading: appLoading } = useApp(appId);
+  useDetailTitle('software', appLoading, app?.name, app?.seoTitle);
   const { extensions: allExtensions } = useExtensions();
 
   // Smart redirect: if accessed via UUID/ID instead of slug, update URL to canonical slug
@@ -86,7 +88,7 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
     if (app?.slug && appId !== app.slug) {
       const search = window.location.search || '';
       const hash = window.location.hash || '';
-      window.history.replaceState(null, '', `/software/${app.slug}${search}${hash}`);
+      window.history.replaceState(window.history.state, '', `/software/${app.slug}${search}${hash}`);
     }
   }, [app?.slug, appId]);
 
