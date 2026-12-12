@@ -1,3 +1,4 @@
+import { useRouteTitle } from "./hooks/usePageTitle";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { Toaster } from "./components/ui/sonner";
 import { ThemeProvider } from "./components/ThemeProvider";
@@ -95,7 +96,7 @@ function GuideDetailPageWrapper({
 }) {
   const { slug } = useParams<{ slug: string }>();
   return (
-    <GuideDetailPage
+    <GuideDetailPage key={slug}
       slug={slug || ""}
       onNavigate={onNavigate}
     />
@@ -157,7 +158,7 @@ function PublicApp() {
               <Route path="/guides" element={<GuidesPage onNavigate={handleNavigate} />} />
               <Route path="/guides/:slug" element={<GuideDetailPageWrapper onNavigate={handleNavigate} />} />
               <Route path="/blog" element={<BlogPage onNavigate={handleNavigate} />} />
-              <Route path="/blog/:slug" element={<BlogDetailPage onNavigate={handleNavigate} />} />
+              <Route path="/blog/:slug" element={<BlogDetailPage key={location.pathname} onNavigate={handleNavigate} />} />
               <Route path="/search" element={<SearchPage onNavigate={handleNavigate} />} />
               <Route path="/faq" element={<FAQPage />} />
               <Route path="/about" element={<AboutPage />} />
@@ -187,6 +188,7 @@ function PublicApp() {
 }
 
 function AppContent() {
+  useRouteTitle();
   const location = useLocation();
   // Admin routes get their own layout (no Navbar/Footer) and their own chunk.
   if (location.pathname.startsWith('/admin')) {

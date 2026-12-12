@@ -16,6 +16,7 @@ export interface AppTutorial {
 }
 
 export interface AppData {
+    seoTitle?: string | null;
     moderatorNote?: string | null;
     noteSeverity?: string | null;
     noticeSticky?: boolean;
@@ -66,6 +67,7 @@ export interface InstallUrl {
 }
 
 export interface ExtensionData {
+    seoTitle?: string | null;
     moderatorNote?: string | null;
     noteSeverity?: string | null;
     noticeSticky?: boolean;
@@ -145,6 +147,7 @@ export interface GuideCategoryData {
 }
 
 export interface GuideData {
+    seoTitle?: string | null;
     id: string;
     title: string;
     slug: string;

@@ -1,3 +1,4 @@
+import { routeTitle, detailTitle, notFoundTitle } from '../../../src/lib/pageTitle.ts';
 import { eq, or, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { Bindings } from '../../env';
@@ -118,7 +119,7 @@ export function injectSeoIntoHtml(html: string, seo: SeoData): string {
 
 export function getDefaultSeo(env: Bindings, pathname: string): SeoData {
   return {
-    title: `${SITE_NAME} - Apps, Extensions, Guides & Anime/Manga Resources`,
+    title: routeTitle(pathname),
     description: DEFAULT_DESCRIPTION,
     canonicalUrl: absoluteUrl(env, pathname),
     ogImage: absoluteImageUrl(env, DEFAULT_OG_IMAGE),
@@ -137,6 +138,7 @@ export function getDefaultSeo(env: Bindings, pathname: string): SeoData {
 async function resolveSeo(env: Bindings, pathname: string, slug: string | null): Promise<SeoData> {
   const seo = getDefaultSeo(env, pathname);
   if (!slug) return seo;
+  seo.title = routeTitle('/' + pathname.split('/')[1]);
   const db = createDb(env.DB);
 
   try {
@@ -149,7 +151,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
       const [real] = await db.select(cols).from(apps)
         .where(isUuid(ref) ? or(eq(apps.id, ref), eq(apps.slug, ref)) : eq(apps.slug, ref)).limit(1);
       if (real && real.status === 'approved') {
-        seo.title = real.seoTitle || `${real.name} - ${SITE_NAME}`;
+        seo.title = detailTitle('software', real.name, real.seoTitle);
         seo.description = real.seoDescription || real.shortDescription || real.description || `View ${real.name} on ${SITE_NAME}.`;
         seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/apps/${ref}.png`);
         seo.jsonLd = {
@@ -162,7 +164,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         };
       } else {
         seo.status = 404;
-        seo.title = `Page Not Found - ${SITE_NAME}`;
+        seo.title = notFoundTitle;
         seo.robots = 'noindex,follow';
       }
     } else if (pathname.startsWith('/extensions/')) {
@@ -175,7 +177,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
       const [real] = await db.select(cols).from(extensions)
         .where(isUuid(ref) ? or(eq(extensions.id, ref), eq(extensions.slug, ref)) : eq(extensions.slug, ref)).limit(1);
       if (real && real.status === 'approved') {
-        seo.title = real.seoTitle || `${real.name} Extension - ${SITE_NAME}`;
+        seo.title = detailTitle('extensions', real.name, real.seoTitle);
         seo.description = real.seoDescription || real.shortDescription || real.description || `View ${real.name} extension source on ${SITE_NAME}.`;
         seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/extensions/${ref}.png`);
         seo.jsonLd = {
@@ -187,7 +189,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         };
       } else {
         seo.status = 404;
-        seo.title = `Page Not Found - ${SITE_NAME}`;
+        seo.title = notFoundTitle;
         seo.robots = 'noindex,follow';
       }
     } else if (pathname.startsWith('/guides/')) {
@@ -203,7 +205,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         .where(isUuid(ref) ? or(eq(guides.id, ref), eq(guides.slug, ref)) : eq(guides.slug, ref)).limit(1);
       if (real && isPublicGuideStatus(real.status)) {
         const summary = truncate(stripHtml(real.contentHead || ''), 150);
-        seo.title = real.seoTitle || `${real.title} - ${SITE_NAME} Guide`;
+        seo.title = detailTitle('guides', real.title, real.seoTitle);
         seo.description = real.seoDescription || real.description || summary || `Read ${real.title} on ${SITE_NAME} Guides.`;
         seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/guides/${ref}.png`);
         seo.ogType = 'article';
@@ -219,7 +221,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         };
       } else {
         seo.status = 404;
-        seo.title = `Page Not Found - ${SITE_NAME}`;
+        seo.title = notFoundTitle;
         seo.robots = 'noindex,follow';
       }
     } else if (pathname.startsWith('/blog/')) {
@@ -235,7 +237,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
       if (real && real.status === 'published') {
         const contentStr = real.excerpt || stripHtml(real.contentHead || '');
         const summary = truncate(contentStr, 150);
-        seo.title = real.seoTitle || `${real.title} - ${SITE_NAME} Blog`;
+        seo.title = detailTitle('blog', real.title, real.seoTitle);
         seo.description = real.seoDescription || summary || `Read ${real.title} on the ${SITE_NAME} Blog.`;
         seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || real.thumbnailUrl || `/og/blog/${ref}.png`);
         seo.ogType = 'article';
@@ -251,7 +253,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         };
       } else {
         seo.status = 404;
-        seo.title = `Page Not Found - ${SITE_NAME}`;
+        seo.title = notFoundTitle;
         seo.robots = 'noindex,follow';
       }
     }
