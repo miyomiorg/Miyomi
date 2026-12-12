@@ -87,18 +87,28 @@ export interface LikesStats {
   byDeviceType: Record<string, number>;
 }
 
-/** GET /admin/analytics — Cloudflare zone analytics aggregate. */
+export interface TrafficRow {
+  name: string;
+  requests: number;
+  bytes: number;
+}
+
+interface ReportingWindow { start: string; end: string }
+
+/** GET /admin/analytics — complete UTC dates and independent recent estimates. */
 export interface AnalyticsData {
   days: number;
+  windows: { current: ReportingWindow; previous: ReportingWindow; recent: ReportingWindow };
+  previous: AnalyticsData['totals'] | null;
+  spikes: string[];
   totals: {
-    uniques: number;
+    avgDailyUniques: number;
     requests: number;
     pageViews: number;
     bytes: number;
     cachedRequests: number;
     cachedBytes: number;
     encryptedRequests: number;
-    encryptedBytes: number;
     threats: number;
   };
   series: Array<{
@@ -114,13 +124,8 @@ export interface AnalyticsData {
     threats: number;
   }>;
   countries: Array<{ code: string; requests: number; bytes: number; threats: number }>;
-  browsers: Array<{ family: string; pageViews: number }>;
   threatPathing: Array<{ name: string; requests: number }>;
-  adaptive: {
-    pages: Array<{ path: string; visits: number; bytes: number }>;
-    devices: Array<{ type: string; visits: number }>;
-    oss: Array<{ name: string; visits: number }>;
-  };
+  adaptive: Record<'reportedCrawlers' | 'automatedPaths' | 'pages' | 'images' | 'devices' | 'oss' | 'browsers' | 'referrers' | 'bots' | 'actions', TrafficRow[] | null>;
 }
 
 /** Paginated admin list envelope. */
