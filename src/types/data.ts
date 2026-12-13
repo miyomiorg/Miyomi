@@ -16,6 +16,7 @@ export interface AppTutorial {
 }
 
 export interface AppData {
+    highlights?: string[];
     seoTitle?: string | null;
     moderatorNote?: string | null;
     noteSeverity?: string | null;
@@ -67,6 +68,9 @@ export interface InstallUrl {
 }
 
 export interface ExtensionData {
+    highlights?: string[];
+    platforms?: string[];
+    author?: string;
     seoTitle?: string | null;
     moderatorNote?: string | null;
     noteSeverity?: string | null;

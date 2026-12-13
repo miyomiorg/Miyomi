@@ -12,7 +12,7 @@ export function PlatformBadge({ platform, small = false }: PlatformBadgeProps) {
   return (
     <span
       className={`inline-flex items-center justify-center ${small ? 'p-1' : 'p-1.5'} rounded-md bg-[var(--chip-bg)] ${accentClass}`}
-      title={platform}
+      role="img" aria-label={platform} title={platform}
     >
       {icon}
     </span>

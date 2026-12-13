@@ -308,6 +308,13 @@ export function SharedAppForm({
                             <AdminFormField label="Upstream URL" diffValue={getDiff('upstream_url')}>
                                 <AdminInput value={form.upstream_url} onChange={e => setForm((f: any) => ({ ...f, upstream_url: e.target.value }))} placeholder="https://github.com/parent/repo" />
                             </AdminFormField>
+                            {'highlightText' in form && (
+                                <AdminFormField label="Feature highlights (optional, up to 3)">
+                                    <AdminInput maxLength={110} value={form.highlightText || ''}
+                                        placeholder="Offline reading, Tracking, Backups"
+                                        onChange={e => setForm((f: any) => ({ ...f, highlightText: e.target.value }))} />
+                                </AdminFormField>
+                            )}
                             <AdminFormField label="Development Status" diffValue={getDiff('dev_status')}>
                                 <AdminSelect value={form.dev_status || 'active'} onChange={e => setForm((f: any) => ({ ...f, dev_status: e.target.value }))}>
                                     <option value="active">Active</option>

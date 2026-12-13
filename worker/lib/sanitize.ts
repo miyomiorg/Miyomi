@@ -26,6 +26,28 @@ export function safeLink(value: unknown, maxLength = 2048): string | null {
   return trimmed;
 }
 
+/** Normalize both metadata spellings, including on reads of older records. */
+export function cleanInstallMetadata(metadata: unknown, topLevel?: unknown) {
+  const fields: Record<string, unknown> = metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+    ? { ...metadata } : {};
+  const source = [topLevel, fields.install_urls, fields.installUrls].find(Array.isArray);
+  delete fields.installUrls;
+  delete fields.install_urls;
+  const links: { url: string; label: string; type: 'auto' | 'copy' }[] = [];
+  for (const item of source ?? []) {
+    if (!item || typeof item !== 'object') continue;
+    const url = safeLink(item.url);
+    if (!url) continue;
+    links.push({
+      url,
+      label: typeof item.label === 'string' ? item.label.trim() : '',
+      type: item.type === 'auto' ? 'auto' : 'copy',
+    });
+  }
+  if (source) fields.install_urls = links;
+  return { fields, links };
+}
+
 /** safeLink over an array, dropping unsafe/empty entries. */
 export function safeLinks(values: unknown): string[] {
   if (!Array.isArray(values)) return [];

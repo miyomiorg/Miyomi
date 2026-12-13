@@ -18,6 +18,9 @@ export function useExtension(extensionId: string): { extension: ExtensionData | 
     const meta = data.metadata as any;
     return {
       id: data.id,
+      highlights: data.metadata?.highlights,
+      author: data.author || undefined,
+      platforms: data.platforms || [],
       seoTitle: data.seo_title,
       moderatorNote: data.moderator_note,
       noteSeverity: data.note_severity,

@@ -39,7 +39,7 @@ const extensionDefaults = {
     tutorials: [] as any[],
     download_count: 0, likes_count: 0,
     last_updated: '',
-    dev_status: 'active',
+    highlightText: '', dev_status: 'active',
     metadata: {} as any
 };
 export type ExtensionFormState = typeof extensionDefaults & {
@@ -141,6 +141,7 @@ export function AdminExtensionFormPage() {
                     install_urls: loadedInstallUrls,
                     last_updated: extData.last_updated || '',
                     git_provider: meta?.git_provider || '',
+                    highlightText: Array.isArray(meta?.highlights) ? meta.highlights.join(', ') : '',
                     dev_status: meta?.dev_status || 'active'
                 });
             }
@@ -203,9 +204,11 @@ export function AdminExtensionFormPage() {
                 icon_color: form.icon_color || null,
                 auto_url: firstAuto?.url || null,
                 manual_url: firstCopy?.url || null,
-                metadata: { 
+                metadata: {
+                    ...form.metadata,
                     install_urls: validInstallUrls,
                     git_provider: form.git_provider || (form.repo_url ? detectGitProvider(form.repo_url).toLowerCase() : null),
+                    highlights: (form.highlightText || '').split(',').map((label: string) => label.trim()).filter(Boolean).slice(0, 3),
                     dev_status: form.dev_status || 'active'
                 },
                 social_urls: form.social_urls.filter((u: string) => u.trim()) || [],

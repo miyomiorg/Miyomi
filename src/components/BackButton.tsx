@@ -14,6 +14,7 @@ export function BackButton({ onClick, label = "Back", className = "" }: BackButt
       initial={{ opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.2 }}
+      aria-label={typeof label === "string" ? label : "Back"}
       onClick={onClick}
       className={`group flex items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--brand)] transition-all font-medium outline-none sm:px-4 sm:py-2 sm:rounded-xl sm:text-sm sm:border sm:border-[var(--divider)] sm:bg-[var(--bg-surface)] sm:hover:bg-[var(--bg-elev-1)] sm:hover:border-[var(--brand)] sm:shadow-sm ${className}`}
     >

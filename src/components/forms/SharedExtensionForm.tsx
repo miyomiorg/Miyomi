@@ -311,6 +311,13 @@ export function SharedExtensionForm({
                     </div>
                     {!isBasicMode && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[var(--divider)] mt-2">
+                            {'highlightText' in form && (
+                                <AdminFormField label="Feature highlights (optional, up to 3)">
+                                    <AdminInput maxLength={110} value={form.highlightText || ''}
+                                        placeholder="Offline reading, Tracking, Backups"
+                                        onChange={e => setForm((f: any) => ({ ...f, highlightText: e.target.value }))} />
+                                </AdminFormField>
+                            )}
                             <AdminFormField label="Development Status" diffValue={getDiff('dev_status')}>
                                 <AdminSelect value={form.dev_status || 'active'} onChange={e => setForm((f: any) => ({ ...f, dev_status: e.target.value }))}>
                                     <option value="active">Active</option>

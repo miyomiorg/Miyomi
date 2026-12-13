@@ -48,6 +48,7 @@
  */
 import { relations, sql } from 'drizzle-orm';
 import {
+  check,
   integer,
   index,
   primaryKey,
@@ -795,3 +796,14 @@ export const compatibilityGroupsRelations = relations(compatibilityGroups, (rel)
   extensionMemberships: rel.many(extensionGroupMemberships),
 }));
 
+
+export const ratings = sqliteTable('ratings', {
+  itemType: text('item_type', { enum: ['app', 'extension'] }).notNull(),
+  itemId: text('item_id').notNull(),
+  voterId: text('voter_id').notNull(),
+  score: integer('score').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.itemType, t.itemId, t.voterId] }),
+  check('ratings_score', sql`${t.score} IN (1, 2, 3, 4, 5)`),
+  check('ratings_type', sql`${t.itemType} IN ('app', 'extension')`),
+]);

@@ -8,10 +8,11 @@ import {
   extensions,
   guides,
   likes,
+  ratings,
 } from '../../db/schema.ts';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { runBatch, type createDb } from '../../lib/db.ts';
-import { safeLink, safeLinks } from '../../lib/sanitize.ts';
+import { cleanInstallMetadata, safeLink, safeLinks } from '../../lib/sanitize.ts';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -165,26 +166,12 @@ export function prepareExtensionPayload(raw: Record<string, unknown>, isUpdate =
         ? (data.devStatus as string)
         : null;
 
-  const rawInstallUrls: unknown[] = Array.isArray(data.installUrls)
-    ? data.installUrls
-    : Array.isArray((data.metadata as Record<string, unknown>)?.installUrls)
-      ? ((data.metadata as Record<string, unknown>).installUrls as unknown[])
-      : [];
-  const validInstallUrls = rawInstallUrls.filter(
-    (u): u is { url: string; type?: string } =>
-      typeof u === 'object' &&
-      u !== null &&
-      safeLink((u as { url?: unknown }).url) !== null,
-  );
+  const { fields: cleanMetadata, links: validInstallUrls } = cleanInstallMetadata(data.metadata, data.installUrls);
   const firstAuto = validInstallUrls.find((u) => u.type === 'auto');
   const firstCopy = validInstallUrls.find((u) => u.type === 'copy');
   const autoUrl = safeLink(data.autoUrl) || firstAuto?.url || null;
   const manualUrl = safeLink(data.manualUrl) || firstCopy?.url || null;
 
-  const existingMeta =
-    typeof data.metadata === 'object' && data.metadata !== null ? (data.metadata as Record<string, unknown>) : {};
-  const cleanMetadata: Record<string, unknown> = { ...existingMeta };
-  if (validInstallUrls.length > 0) cleanMetadata.install_urls = validInstallUrls;
   if (gitProvider) cleanMetadata.git_provider = gitProvider;
   if (devStatus) cleanMetadata.dev_status = devStatus;
 
@@ -463,7 +450,7 @@ export async function setContentStatus(db: Db, table: 'app' | 'extension' | 'gui
 
 /**
  * Delete a content item plus everything that references it
- * (memberships + likes). Use after the FK-less references are cleaned.
+ * (memberships, likes and ratings). Use after the FK-less references are cleaned.
  */
 export async function deleteContentItem(
   db: Db,
@@ -478,6 +465,7 @@ export async function deleteContentItem(
     ops.push(db.delete(extensionGroupMemberships).where(eq(extensionGroupMemberships.extensionId, id)));
   }
   if (table === 'app' || table === 'extension') {
+    ops.push(db.delete(ratings).where(and(eq(ratings.itemType, table), eq(ratings.itemId, id))));
     ops.push(db
       .delete(likes)
       .where(and(eq(likes.itemId, id), eq(likes.itemType, table === 'app' ? 'app' : 'extension'))));

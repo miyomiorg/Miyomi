@@ -35,7 +35,7 @@ const appDefaults = {
     fork_of: '', upstream_url: '', social_urls: [] as string[],
     tutorials: [] as any[],
     download_count: 0, likes_count: 0, last_release_date: '',
-    dev_status: 'active', metadata: {} as any
+    highlightText: '', dev_status: 'active', metadata: {} as any
 };
 
 export type AppFormState = typeof appDefaults & {
@@ -165,6 +165,7 @@ export function AdminAppFormPage() {
                     likes_count: appData.likes_count || 0,
                     last_release_date: appData.last_release_date || '',
                     metadata: appData.metadata || {},
+                    highlightText: Array.isArray(appData.metadata?.highlights) ? appData.metadata.highlights.join(', ') : '',
                     dev_status: appData.metadata?.dev_status || 'active',
                     git_provider: appData.metadata?.git_provider || ''
                 });
@@ -229,6 +230,7 @@ export function AdminAppFormPage() {
                 last_release_date: form.last_release_date || null,
                 metadata: {
                     ...form.metadata,
+                    highlights: (form.highlightText || '').split(',').map((label: string) => label.trim()).filter(Boolean).slice(0, 3),
                     dev_status: form.dev_status,
                     git_provider: form.git_provider || (form.repo_url ? detectGitProvider(form.repo_url).toLowerCase() : null)
                 }
