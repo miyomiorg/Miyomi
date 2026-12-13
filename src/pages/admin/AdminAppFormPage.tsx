@@ -1,3 +1,4 @@
+import { tutorialIssue } from '@/utils/youtube';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { adminAppsApi, adminGroupsApi } from '@/services/api';
@@ -186,6 +187,8 @@ export function AdminAppFormPage() {
 
     async function handleSave() {
         if (!canWrite) return;
+        const issue = tutorialIssue(form.tutorials);
+        if (issue) { toast.error(issue); return; }
         setSaving(true);
         if (Object.values(errors).some(v => !!v)) {
             toast.error("Please fix duplicate entries before saving.");
@@ -278,7 +281,7 @@ export function AdminAppFormPage() {
 
     return (
         <div className="max-w-5xl mx-auto pb-12">
-            <div className="flex items-center justify-between mb-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
                 <div className="flex items-center gap-4">
                     <button onClick={() => navigate('/admin/apps')} className="p-2 -ml-2 rounded-lg hover:bg-[var(--bg-elev-1)] text-[var(--text-secondary)] transition-colors">
                         <ArrowLeft className="w-5 h-5" />
@@ -287,7 +290,7 @@ export function AdminAppFormPage() {
                         {id ? 'Edit App' : 'New App'}
                     </h1>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-2 sm:gap-3">
                     <AdminButton variant="secondary" onClick={() => navigate('/admin/apps')}>Cancel</AdminButton>
                     <AdminButton onClick={handleSave} disabled={!canWrite || !form.name || saving} title={writeTitle}>
                         {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}

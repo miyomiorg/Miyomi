@@ -9,6 +9,7 @@ export type FAQCategory = 'installation' | 'configuration' | 'extensions' | 'tro
 
 
 export interface AppTutorial {
+    videoUrl?: string;
     title: string;
     type: 'video' | 'guide' | 'external' | 'custom';
     url: string;
@@ -54,6 +55,7 @@ export interface AppData {
 
 
 export interface ExtensionTutorial {
+    videoUrl?: string;
     title: string;
     type: 'video' | 'guide' | 'external' | 'custom';
     url: string;
