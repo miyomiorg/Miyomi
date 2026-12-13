@@ -1,0 +1,131 @@
+.community-rating {
+  --cr-positive: #087357;
+  --cr-mixed: #915700;
+  --cr-negative: #b51d44;
+  --cr-gold: #b35b00;
+  background: var(--bg-surface);
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  padding: 14px 15px 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.dark .community-rating {
+  --cr-positive: #68ddb4;
+  --cr-mixed: #ffd079;
+  --cr-negative: #ff8e9d;
+  --cr-gold: #ffcb6d;
+}
+
+.community-rating h2 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.community-rating .cr-line,
+.community-rating summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.community-rating [data-tone="0"] { color: var(--cr-positive); }
+.community-rating [data-tone="1"] { color: var(--cr-mixed); }
+.community-rating [data-tone="2"] { color: var(--cr-negative); }
+
+.community-rating .cr-line [data-tone] {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+
+.community-rating .cr-line strong[data-tone] {
+  font-size: 13px;
+  padding: 4px 11px;
+  border-radius: 18px;
+}
+
+.community-rating details,
+.community-rating .cr-empty {
+  border-bottom: 1px solid var(--divider);
+  margin-bottom: 4px;
+  padding-bottom: 5px;
+}
+
+.community-rating p { padding: 8px 0; }
+.community-rating summary {
+  cursor: pointer;
+  min-height: 44px;
+  list-style: none;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.community-rating summary::-webkit-details-marker { display: none; }
+.community-rating summary > svg { margin-left: auto; }
+.community-rating details[open] summary > svg { transform: rotate(180deg); }
+.community-rating summary b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: 21px;
+}
+
+.community-rating b svg,
+.community-rating .cr-stars svg[fill="currentColor"] { color: var(--cr-gold); }
+
+.community-rating .cr-bar {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.community-rating .cr-bar span { background: currentColor; }
+.community-rating .cr-stars {
+  display: flex;
+  flex: 1 0 220px;
+  max-width: 225px;
+  margin-left: auto;
+}
+
+.community-rating label {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: 1;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.community-rating input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.community-rating label:has(:focus-visible) { outline: 2px solid var(--brand); }
+.community-rating button {
+  color: var(--brand);
+  font-weight: 600;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+@media (max-width: 365px) {
+  .community-rating { padding: 10px 9px 5px; font-size: 12px; }
+  .community-rating .cr-line { gap: 2px; }
+}

@@ -23,6 +23,7 @@ interface AppGridCardProps {
   forkOf?: string;
   upstreamUrl?: string;
   isHighlighted?: boolean;
+  hideLikes?: boolean;
   matchedTags?: string[];
   /** Detail page URL (real link: crawlable, middle-click opens a new tab). */
   href?: string;
@@ -40,6 +41,7 @@ export const AppGridCard = React.memo(function AppGridCard({
   logoUrl,
   rating,
   downloads,
+  hideLikes,
   likes,
   forkOf,
   upstreamUrl,
@@ -128,9 +130,9 @@ export const AppGridCard = React.memo(function AppGridCard({
 
       {/* Footer Section: Love Button & Downloads */}
       <div className="mt-auto pt-3 border-t border-[var(--divider)] w-full flex items-center justify-between">
-        <LoveButton itemId={appId} fallbackCount={likes || 0} />
+        {hideLikes ? <span className="text-xs font-medium text-[var(--text-secondary)]">View app</span> : <LoveButton itemId={appId} fallbackCount={likes || 0} />}
 
-        {downloads && downloads > 0 && (
+        {downloads != null && downloads > 0 && (
           <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]" title="Estimated Downloads">
             <Download className="w-3.5 h-3.5" />
             <span className="font-medium font-sans">

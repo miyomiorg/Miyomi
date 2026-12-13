@@ -64,6 +64,13 @@
       "when": 1793256627750,
       "tag": "0008_clever_riptide",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797120884564,
+      "tag": "0009_ratings",
+      "breakpoints": true
     }
   ]
 }

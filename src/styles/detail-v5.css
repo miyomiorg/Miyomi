@@ -1,0 +1,136 @@
+.v5-detail {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  max-width: 64rem;
+}
+.v5-hero, .v5-about, .v5-detail .community-rating {
+  background: var(--bg-surface);
+  border: 1px solid var(--divider);
+  border-radius: 18px;
+  margin-bottom: 14px;
+}
+.v5-hero {
+  --gutter: clamp(12px, 4vw, 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+  padding: 20px var(--gutter) 14px;
+  background-image: radial-gradient(ellipse 280px 170px at 50% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent);
+}
+.v5-hero > * { max-width: 100%; }
+.v5-hero .v5-logo {
+  width: clamp(72px, 10vw, 100px);
+  aspect-ratio: 1;
+  height: auto;
+  object-fit: contain;
+  border-radius: 23%;
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--brand) 17%, transparent);
+}
+.v5-hero h1 {
+  font: 700 clamp(1.65rem, 4vw, 2.25rem)/1.16 Poppins, sans-serif;
+  letter-spacing: -.03em;
+}
+.v5-credits, .v5-tags, .v5-platforms, .v5-links, .v5-about ul[aria-label] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.v5-credits {
+  font-size: .875rem;
+  color: var(--text-secondary);
+}
+.v5-credits a { font-weight: 600; color: var(--text-primary); }
+.v5-credits .v5-fork {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  margin: -9px -8px -9px -6px;
+  color: color-mix(in srgb, var(--brand) 65%, var(--text-primary));
+}
+.v5-hero [data-status] { color: var(--text-primary); }
+.v5-hero [data-status="dmca"] { background: #e91e631a; border-color: #e91e6370; color: #ae124a; }
+.dark .v5-hero [data-status="dmca"] { color: #ff8eb7; }
+.v5-hero .v5-summary {
+  max-width: 65ch;
+  color: var(--text-secondary);
+  font-size: .925rem;
+  line-height: 1.55;
+}
+.v5-tags [role="img"] svg { color: color-mix(in srgb, var(--text-primary) 20%, currentColor); }
+.v5-hero .v5-primary, .v5-detail .v5-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 28rem);
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  font-weight: 650;
+  color: white;
+  background: var(--brand);
+  background: color-mix(in oklab, var(--brand) 59%, #101528);
+}
+.v5-primary:hover { filter: brightness(.94); }
+.v5-primary svg, .v5-links svg { flex-shrink: 0; }
+.v5-release:empty { display: none; }
+.v5-release > div > div {
+  padding: 2px 5px;
+  background: none;
+  border: 0;
+  gap: 4px;
+}
+.v5-release svg, .v5-links svg, .v5-about li svg {
+  color: color-mix(in srgb, var(--brand) 70%, var(--text-primary));
+  flex-shrink: 0;
+}
+.v5-hero .v5-links {
+  max-width: none;
+  align-self: stretch;
+  border-top: 1px solid var(--divider);
+  margin: 1px calc(-1 * var(--gutter)) -14px;
+  padding-inline: 8px;
+  gap: 0 clamp(10px, 4vw, 36px);
+}
+.v5-links a, .v5-about ul[aria-label] li {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.v5-links a { min-height: 46px; }
+.v5-links a:hover, .v5-credits a:hover { text-decoration: underline; }
+.v5-about { padding: clamp(15px, 3vw, 26px); }
+.v5-about h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 8px; }
+.v5-about .theme-prose {
+  color: var(--text-secondary);
+  font-size: .9375rem;
+  line-height: 1.65;
+}
+.v5-about details summary {
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--brand) 56%, var(--text-primary));
+}
+.v5-tags > span:not([role]) > span { color: color-mix(in srgb, currentColor 72%, black); }
+.v5-detail .list-item-cv { content-visibility: visible; }
+.v5-about details p + p, .v5-about .theme-prose > p + p { margin-top: 1em; }
+.v5-about ul[aria-label] { justify-content: flex-start; gap: 8px 14px; border-top: 1px solid var(--divider); margin-top: 12px; padding-top: 12px; }
+.v5-about ul[aria-label] li { font-weight: 500; color: var(--text-secondary); }
+@media (min-width: 768px) {
+  .v5-detail .community-rating { padding-inline: 26px; }
+  .v5-hero { padding-top: 28px; gap: 12px; }
+}
+@media (max-width: 480px) {
+  .v5-detail > div > h2 { font-size: 19px !important; }
+  .v5-hero .v5-summary { font-size: .875rem; }
+  .v5-links a { font-size: .78rem; }
+}

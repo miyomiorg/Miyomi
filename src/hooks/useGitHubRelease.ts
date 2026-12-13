@@ -52,6 +52,7 @@ function extractRepoFromUrl(url: string): string | null {
     }
 
     const urlObj = new URL(url);
+    if (!['github.com', 'www.github.com'].includes(urlObj.hostname)) return null;
     const pathParts = urlObj.pathname.split('/').filter(Boolean);
 
     if (pathParts.length >= 2) {
@@ -82,50 +83,18 @@ export function useGitHubRelease(
   fallbackDate?: string,
   initialData?: Partial<ReleaseData>
 ): UseGitHubReleaseReturn {
-  const [release, setRelease] = useState<ReleaseData | null>(() => {
-    if (initialData) {
-      return normalizeInitialData(initialData, fallbackDate);
-    }
-    return null;
-  });
-
-  const [loading, setLoading] = useState(!initialData);
-  const [error, setError] = useState<string | null>(null);
+  const githubRepo = githubUrl ? extractRepoFromUrl(githubUrl) : null;
+  const [remote, setRemote] = useState<{
+    repo: string;
+    data: ReleaseData | null;
+    error: string | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (initialData && !release) {
-      setRelease(normalizeInitialData(initialData, fallbackDate));
-      setLoading(false);
-    }
-  }, [initialData, fallbackDate, release]);
-
-  useEffect(() => {
-    const githubRepo = githubUrl ? extractRepoFromUrl(githubUrl) : null;
-
-    if (!githubRepo) {
-      if (initialData) {
-        setRelease(normalizeInitialData(initialData, fallbackDate));
-      } else if (fallbackDate && !release) {
-        setRelease({
-          version: 'N/A',
-          date: fallbackDate,
-          name: 'Latest Version',
-          url: '',
-          notes: '',
-          downloads: 0,
-          assets: [],
-          isPrerelease: false,
-        });
-      }
-      setLoading(false);
-      return;
-    }
-
+    if (!githubRepo) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchRelease = async () => {
-      if (!release) {
-        setLoading(true);
-      }
-
       try {
         const headers = {
           Accept: 'application/vnd.github.v3+json',
@@ -161,7 +130,7 @@ export function useGitHubRelease(
           while (true) {
             const response = await fetch(
               `https://api.github.com/repos/${githubRepo}/releases?per_page=100&page=${nextPage}`,
-              { headers }
+              { headers, signal }
             );
 
             if (!response.ok) {
@@ -188,8 +157,7 @@ export function useGitHubRelease(
 
         const cached = releaseCache.get(githubRepo);
         if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-          setRelease(cached.data);
-          setLoading(false);
+          setRemote({ repo: githubRepo, data: cached.data, error: null });
           return;
         }
 
@@ -213,7 +181,7 @@ export function useGitHubRelease(
 
         let response = await fetch(
           `https://api.github.com/repos/${githubRepo}/releases/latest`,
-          { headers }
+          { headers, signal }
         );
 
         let releaseData: ReleaseData;
@@ -226,7 +194,7 @@ export function useGitHubRelease(
           // No latest release found (only pre-releases), fetch all releases instead
           response = await fetch(
             `https://api.github.com/repos/${githubRepo}/releases?per_page=100`,
-            { headers }
+            { headers, signal }
           );
 
           if (!response.ok) {
@@ -258,41 +226,37 @@ export function useGitHubRelease(
             downloads: lifetimeDownloads || releaseData.downloads,
           };
         } catch (downloadError) {
+          if (signal.aborted) return;
           console.warn('Failed to fetch lifetime downloads:', downloadError);
         }
 
-        releaseCache.set(githubRepo, {
-          data: releaseData,
-          timestamp: Date.now(),
-        });
-
-        setRelease(releaseData);
-        setError(null);
+        if (signal.aborted) return;
+        releaseCache.set(githubRepo, { data: releaseData, timestamp: Date.now() });
+        setRemote({ repo: githubRepo, data: releaseData, error: null });
       } catch (err) {
-        console.error('Error fetching GitHub release:', err);
-        setError(err instanceof Error ? err.message : 'Failed to fetch release data');
-
-        if (initialData) {
-          setRelease(prev => prev || normalizeInitialData(initialData, fallbackDate));
-        } else if (fallbackDate && !release) {
-          setRelease({
-            version: 'N/A',
-            date: fallbackDate,
-            name: 'Latest Version',
-            url: '',
-            notes: '',
-            downloads: 0,
-            assets: [],
-            isPrerelease: false,
-          });
-        }
-      } finally {
-        setLoading(false);
+        if (signal.aborted) return;
+        setRemote({
+          repo: githubRepo,
+          data: null,
+          error: err instanceof Error ? err.message : 'Failed to fetch release data',
+        });
       }
     };
 
-    fetchRelease();
-  }, [githubUrl, fallbackDate, initialData]);
+    void fetchRelease();
+    return () => controller.abort();
+  }, [githubRepo]);
 
-  return { release, loading, error };
+  // Never show another listing's release or regress to an older upstream version.
+  const snapshot = initialData || fallbackDate
+    ? normalizeInitialData(initialData ?? {}, fallbackDate) : null;
+  const result = remote?.repo === githubRepo ? remote : null;
+  const live = result?.data;
+  const preferSnapshot = snapshot?.version && snapshot.version !== 'N/A' && live
+    && Date.parse(snapshot.date) > Date.parse(live.date);
+  return {
+    release: preferSnapshot ? snapshot : live ?? snapshot,
+    loading: !!githubRepo && !result,
+    error: result?.error ?? null,
+  };
 }

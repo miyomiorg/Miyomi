@@ -1,3 +1,4 @@
+import { cleanInstallMetadata, safeLink } from '../../lib/sanitize.ts';
 import { and, asc, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createDb } from '../../lib/db.ts';
@@ -6,6 +7,16 @@ import { fail, isUuid, ok, type AppEnv } from '../../lib/http.ts';
 import { extensions } from '../../db/schema.ts';
 
 export const extensionsRouter = new Hono<AppEnv>();
+
+function publicExtension(row: typeof extensions.$inferSelect) {
+  const { fields } = cleanInstallMetadata(row.metadata);
+  return {
+    ...row,
+    autoUrl: safeLink(row.autoUrl),
+    manualUrl: safeLink(row.manualUrl),
+    metadata: Object.keys(fields).length ? fields : null,
+  };
+}
 
 /** GET /api/extensions — approved extensions, ordered by name */
 extensionsRouter.get('/', async (c) => {
@@ -16,7 +27,7 @@ extensionsRouter.get('/', async (c) => {
       .from(extensions)
       .where(eq(extensions.status, 'approved'))
       .orderBy(asc(extensions.name));
-    return ok(c, rows);
+    return ok(c, rows.map(publicExtension));
   } catch (error) {
     console.error('[extensions] list failed:', error);
     return fail(c, 500, 'Failed to fetch extensions');
@@ -58,7 +69,7 @@ extensionsRouter.get('/:idOrSlug', async (c) => {
       .where(and(eq(extensions.status, 'approved'), cond))
       .limit(1);
     if (!row) return fail(c, 404, 'Extension not found');
-    return ok(c, row);
+    return ok(c, publicExtension(row));
   } catch (error) {
     console.error('[extensions] get failed:', error);
     return fail(c, 500, 'Failed to fetch extension');

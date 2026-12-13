@@ -212,6 +212,30 @@ try {
     assert.equal(row?.download_url, null);
     assert.equal(row?.website_url, 'https://ok.test');
   });
+  await check('extension install links are normalized on save and on legacy reads', async () => {
+    const good = { url: 'tachiyomi://add-repo?url=x', label: 'Install', type: 'auto' };
+    const bad = { url: 'data:text/plain,bad', type: 'auto' };
+    const res = await request('/api/admin/extensions', {
+      method: 'POST', headers: { ...json, Cookie: cookie },
+      body: JSON.stringify({
+        name: 'Install Check', slug: 'install-check',
+        metadata: { highlights: ['Reader'], install_urls: [null, bad, good], installUrls: [bad] },
+      }),
+    });
+    assert.equal(res.status, 201);
+    const row = sqlite.prepare("SELECT metadata FROM extensions WHERE slug='install-check'").get();
+    const saved = JSON.parse(String(row?.metadata));
+    assert.deepEqual(saved.install_urls, [good]);
+    assert.equal(saved.installUrls, undefined);
+    assert.deepEqual(saved.highlights, ['Reader']);
+    sqlite.prepare("UPDATE extensions SET metadata=?, auto_url=? WHERE slug='install-check'")
+      .run(JSON.stringify({ installUrls: [bad, good] }), bad.url);
+    const read = await request('/api/extensions/install-check');
+    const { data } = await read.json();
+    assert.deepEqual(data.metadata.install_urls, [good]);
+    assert.equal(data.metadata.installUrls, undefined);
+    assert.equal(data.autoUrl, null);
+  });
   await check('submitters cannot set counters, slug, status, SEO or arbitrary metadata', () => {
     const out = stripSubmitterPrivileged({
       name: 'A', likes_count: 9999, downloadCount: 5, slug: 'hijack', status: 'approved', seo_title: 'x',
@@ -239,6 +263,50 @@ try {
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode('LEGACYSECRET')));
     const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64url');
     assert.equal(await decryptTotpSecret(`${b64(iv)}.${b64(ct)}`, env.SESSION_SECRET!), 'LEGACYSECRET');
+  });
+
+  const ratingCookie = async (path: string) => {
+    const res = await request(path);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('cache-control')!, /no-store/);
+    const cookie = res.headers.get('set-cookie')!;
+    assert.match(cookie, /HttpOnly/i);
+    assert.match(cookie, /Secure/i);
+    return cookie.split(';')[0];
+  };
+  const vote = (path: string, cookie: string, score: unknown, origin = env.SITE_URL!) => request(path, {
+    method: 'POST', headers: { cookie, origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ score }),
+  });
+  for (const path of ['/api/ratings/app/app-1', '/api/ratings/extension/ext-1']) {
+    await check('ratings enforce one editable vote and undo for ' + path, async () => {
+      const cookie = await ratingCookie(path);
+      const first = await vote(path, cookie, 5);
+      assert.equal(first.status, 200);
+      const next = await vote(path, cookie, 2);
+      assert.deepEqual((await next.json() as any).data, { counts: [0, 1, 0, 0, 0], mine: 2 });
+      const other = await request(path);
+      assert.deepEqual((await other.json() as any).data, { counts: [0, 1, 0, 0, 0], mine: 0 });
+      assert.deepEqual((await (await vote(path, cookie, 0)).json() as any).data, { counts: [0, 0, 0, 0, 0], mine: 0 });
+    });
+  }
+  await check('ratings reject invalid targets, scores, cross-origin and forged votes', async () => {
+    const path = '/api/ratings/app/app-1';
+    const cookie = await ratingCookie(path);
+    assert.equal((await vote(path, cookie + 'x', 1)).status, 401);
+    assert.equal((await vote(path, cookie, 1, 'https://other.test')).status, 403);
+    assert.equal((await vote(path, cookie, 6)).status, 400);
+    assert.equal((await vote(path, cookie, '4')).status, 400);
+    assert.equal((await vote('/api/ratings/app/missing', cookie, 4)).status, 404);
+    assert.equal((await request('/api/ratings/guide/g-pub')).status, 400);
+  });
+  await check('new-vote limit survives cookie rotation without hiding public results', async () => {
+    sqlite.exec("INSERT INTO apps (id, name, status) VALUES ('limit-app', 'Limit', 'approved')");
+    const path = '/api/ratings/app/limit-app';
+    for (let i = 0; i < 5; i++) assert.equal((await vote(path, await ratingCookie(path), 4)).status, 200);
+    assert.equal((await vote(path, await ratingCookie(path), 1)).status, 429);
+    const result = await request(path);
+    assert.deepEqual((await result.json() as any).data.counts, [0, 0, 0, 5, 0]);
   });
 
   console.log(`\nSECURITY SUITE: ${passed} passed`);

@@ -13,12 +13,13 @@ interface ExtensionGridCardProps {
   key?: string | number;
   extension: ExtensionData;
   isHighlighted?: boolean;
+  hideLikes?: boolean;
   matchedTags?: string[];
   onSelect: (extensionId: string) => void;
 }
 
 // Memoized: list pages re-render on every search keystroke / like change.
-export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extension, isHighlighted, matchedTags, onSelect }: ExtensionGridCardProps) {
+export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extension, isHighlighted, hideLikes, matchedTags, onSelect }: ExtensionGridCardProps) {
   const ref = extension.slug || extension.id;
   const handleSelect = () => onSelect(ref);
   const accentColor = useAccentColor({
@@ -107,7 +108,7 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
 
       {/* Footer: Love Button and View Details */}
       <div className="mt-auto pt-3 border-t border-[var(--divider)] w-full flex items-center justify-between">
-        <LoveButton itemId={extension.id} itemType="extension" fallbackCount={extension.likes || 0} />
+        {!hideLikes && <LoveButton itemId={extension.id} itemType="extension" fallbackCount={extension.likes || 0} />}
 
         <button
           onClick={(event) => {
@@ -118,6 +119,7 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
           title="View Details"
           aria-label={`View ${extension.name} details`}
         >
+          {hideLikes && <span className="mr-2">View details</span>}
           <ExternalLink className="w-4 h-4" />
         </button>
       </div>

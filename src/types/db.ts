@@ -825,6 +825,12 @@ export type Database = {
         }
         Relationships: []
       }
+      ratings: {
+        Row: { item_type: string; item_id: string; voter_id: string; score: number }
+        Insert: { item_type: string; item_id: string; voter_id: string; score: number }
+        Update: { score?: number }
+        Relationships: []
+      }
       likes: {
         Row: {
           anonymous_id: string | null

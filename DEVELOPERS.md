@@ -233,6 +233,12 @@ refuse to run against any other host.
 The production D1 database and Worker are live on `miyomi.app`; deployment is
 documented below.
 
+Before the first deployment with community ratings, review pending D1 migrations
+and run `npm run d1:migrate:remote` against the intended database. Confirm
+`0009_ratings.sql` has applied before deploying the Worker. Voting and admin
+deletion of apps and extensions use the new table. Existing likes stay intact.
+Ratings use the existing `SESSION_SECRET` to sign a separate browser cookie.
+
 Single Worker deployment (after database and secrets are configured):
 
 1. `npm run build:release` (produces `dist/` incl. OG images)
