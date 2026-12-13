@@ -1,142 +1,104 @@
-import React from 'react';
-import { ArrowLeft, Shield, Database, Fingerprint, FileText, Globe, Mail } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowUpRight, ChevronDown, Clock3, Globe, Heart, MessageSquareText, MonitorSmartphone, Play, Star } from 'lucide-react';
 import { BackToTopButton } from '../components/BackToTopButton';
+import { FeedbackPanel } from '../components/FeedbackPanel';
+import { InfoHero } from './InfoHero';
+
+const actions = [
+  { label: 'Browse', Icon: Globe, local: 'Your browser saves your theme and layout so the site looks familiar next time.', service: 'You can browse without giving us your name or email. We check a browser ID for past likes on each visit. Cloudflare helps us measure traffic and block spam.' },
+  { label: 'Rate', Icon: Star, local: 'A cookie saves a random voter ID for up to a year so you can change or undo your rating.', service: 'We save your score with the listing and that ID. Other readers see the combined results.' },
+  { label: 'Report', Icon: MessageSquareText, local: 'Your browser includes details like screen size and language with your report.', service: 'We save the report and device details to investigate the issue, and your IP address to help prevent spam. Our team may receive a summary on Telegram.' },
+  { label: 'Donate', Icon: Heart, local: 'The service you choose processes your payment under its own privacy policy.', service: 'Our supporter list may show your display name, donation date and amount. If you claim a reward, we use your receipt to confirm the donation.' },
+];
+
+const topics = [
+  { id: 'browsing', Icon: Globe, heading: 'Browsing Miyomi', content: <>
+    <p>When you open a page, Cloudflare receives your IP address, the page address and details about your browser to deliver the site. We use Cloudflare’s traffic and security reports to see which pages people visit and spot abuse. We also count article views.</p>
+    <p>To look up past likes, your browser sends Miyomi an ID when the site loads. This happens even if you’ve never liked anything. If there’s no saved ID, your browser combines details about your screen, language, time zone, hardware and how it draws a test image into a code called a browser fingerprint. That code can let us recognize the same browser on future visits.</p>
+    <p>We store IP addresses to limit repeated requests. Some forms also use Cloudflare Turnstile to check for automated activity. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a> explains how it handles data.</p>
+  </> },
+  { id: 'storage', Icon: MonitorSmartphone, heading: 'Cookies and browser storage', content: <>
+    <p>Your browser saves your theme, layout, guide category and which notices you’ve closed. It may also keep a browser ID, copies of listings and past likes. While a tab is open, your browser can remember where you stopped scrolling and which articles you’ve already opened.</p>
+    <p>A cookie is a small piece of data saved in your browser. Opening a page with ratings can set one before you vote. Admins also use cookies to sign in. Clearing Miyomi’s site data resets local preferences and can remove your ability to edit an earlier rating. It doesn’t erase records we already received.</p>
+  </> },
+  { id: 'ratings', Icon: Star, heading: 'Ratings and likes', content: <>
+    <p>The rating cookie contains a random ID and lasts up to one year. We save the ID, listing and score so you can change or remove your vote in the same browser. Other visitors see rating totals. If you block cookies, voting won’t work.</p>
+    <p>For likes, we use the browser identifier described above to recognize earlier choices and limit duplicates. A like can include browser and device information.</p>
+  </> },
+  { id: 'submissions', Icon: MessageSquareText, heading: 'Submissions and reports', content: <>
+    <p>We save suggestions, edits, reports and feedback in our database (Cloudflare D1) so the team can review them. This includes what you send, the page or listing involved and any name or contact details you provide. Approved content and contributor names can appear publicly.</p>
+    <p>A report can also include your IP address, browser identifier, operating system, screen size, language and time zone. These help us investigate problems and limit abuse.</p>
+    <p>Our team may receive Telegram notifications with parts of your submission, including a message, name or contact details. Leave out passwords, payment details and sensitive documents.</p>
+  </> },
+  { id: 'support', Icon: Heart, heading: 'Donations and rewards', content: <>
+    <p>Your payment provider handles your donation under its own privacy policy. Miyomi’s supporter list can show a name or alias, donation count, date and amount. Ask us if you’d like your public entry changed.</p>
+    <p>If you claim a reward, we use the receipt you send by Discord or email to match the payment. Keep the amount and method visible and cover unrelated personal details.</p>
+  </> },
+  { id: 'disclaimer', Icon: Play, heading: 'Videos and external links', content: <>
+    <p>Your browser can contact other services such as GitHub or YouTube to load images, including video thumbnails before you press play. These services can receive your IP address and browser information.</p>
+    <p>Playing a tutorial loads YouTube’s embedded player. See <a href="https://policies.google.com/privacy">Google’s privacy policy</a>. Other sites and apps you open have their own policies. Read our <Link to="/about#disclaimer">download disclaimer</Link> before installing anything.</p>
+  </> },
+  { id: 'retention', Icon: Clock3, heading: 'How long we keep data', content: <>
+    <p>Our scheduled cleanup removes records used to limit repeated requests after 48 hours, logs of suspected bot activity after 30 days, and admin session and failed sign-in records after 90 days. It also removes rejected submissions and edit suggestions once they’re more than 30 days old.</p>
+    <p>Reports, feedback, donation records and published contributions have no fixed deletion date. Clearing your cookies won’t remove them or delete copies in other services. You can ask us to review or remove your information below.</p>
+  </> },
+];
 
 export function PrivacyPolicyPage() {
-  const navigate = useNavigate();
+  const [feedback, setFeedback] = useState(false);
+  const [choice, setChoice] = useState(0);
+  const [allOpen, setAllOpen] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
 
-  return (
-    <div className="max-w-3xl mx-auto py-12 px-4 sm:px-6 animate-in fade-in duration-500">
-      <button
-        onClick={() => navigate('/')}
-        className="mb-8 p-2 -ml-2 rounded-lg hover:bg-[var(--bg-elev-1)] text-[var(--text-secondary)] transition-colors inline-flex items-center gap-2"
-      >
-        <ArrowLeft className="w-5 h-5" />
-        Back to Home
-      </button>
+  useEffect(() => {
+    const target = document.getElementById(hash.slice(1));
+    if (target instanceof HTMLDetailsElement && list.current?.contains(target)) {
+      target.open = true;
+      target.scrollIntoView();
+    }
+  }, [hash]);
 
-      <div className="mb-10 text-center">
-        <div className="w-14 h-14 bg-[var(--chip-bg)] rounded-2xl flex items-center justify-center mx-auto mb-5">
-          <Shield className="w-7 h-7 text-[var(--brand)]" />
-        </div>
-        <h1 className="text-3xl font-bold font-['Poppins',sans-serif] text-[var(--text-primary)] mb-2">
-          Privacy Policy
-        </h1>
-        <p className="text-sm text-[var(--text-secondary)]">
-          Last updated: June 11, 2026
-        </p>
+  return <div className="mi-info">
+    <InfoHero privacy />
+    <p className="mi-date">Last updated December 13, 2026</p>
+    <section className="mi-guide">
+      <h2>What happens when I…</h2>
+      <div className="mi-options" role="group" aria-label="Choose an activity">
+        {actions.map(({ label, Icon }, index) => <button type="button" key={label} aria-pressed={index === choice}
+          aria-controls="mi-answer" onClick={() => setChoice(index)}>
+          <Icon size={19} aria-hidden="true" />{label}
+        </button>)}
       </div>
-
-      {/* TL;DR */}
-      <div className="mb-8 p-5 rounded-2xl bg-[var(--chip-bg)] border border-[var(--brand)]/20">
-        <h2 className="font-semibold text-[var(--text-primary)] mb-2 text-sm uppercase tracking-wider">TL;DR</h2>
-        <p className="text-[var(--text-secondary)] text-sm leading-relaxed">
-          We don't use analytics, tracking scripts, or advertising cookies. We store your preferences locally in your browser. The only personal info we collect is what you <em>voluntarily</em> type into our forms (like your name or contact info when submitting an app). We never sell your data.
-        </p>
+      <div id="mi-answer" aria-live="polite" aria-atomic="true">
+        <div><strong>{choice === 3 ? 'Payment provider' : 'On your device'}</strong><p>{actions[choice].local}</p></div>
+        <div><strong>At Miyomi</strong><p>{actions[choice].service}</p></div>
       </div>
-
-      <div className="space-y-6 text-[var(--text-primary)] font-['Inter',sans-serif] leading-relaxed">
-
-        {/* What We Store Locally */}
-        <section className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--divider)]">
-          <div className="flex items-center gap-2.5 mb-3">
-            <Database className="w-5 h-5 text-[var(--brand)] flex-shrink-0" />
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">What We Store in Your Browser</h2>
-          </div>
-          <p className="text-[var(--text-secondary)] text-sm mb-3">
-            We use your browser's <strong>localStorage</strong> (not cookies) to remember a few things so the site works smoothly:
-          </p>
-          <ul className="space-y-1.5 text-sm text-[var(--text-secondary)]">
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>Your theme choice and display mode (dark/light)</li>
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>Your preferred view layout (grid vs. list)</li>
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>Which items you've liked (so you don't lose your likes)</li>
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>Temporary data caches to speed up page loads</li>
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>Dismissed notice banners</li>
-          </ul>
-          <p className="text-xs text-[var(--text-secondary)] mt-3 opacity-70">
-            This data never leaves your device. Clearing your browser data removes it entirely.
-          </p>
-        </section>
-
-        {/* Anti-Abuse Fingerprinting */}
-        <section className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--divider)]">
-          <div className="flex items-center gap-2.5 mb-3">
-            <Fingerprint className="w-5 h-5 text-[var(--brand)] flex-shrink-0" />
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">Anti-Abuse Protection</h2>
-          </div>
-          <p className="text-[var(--text-secondary)] text-sm mb-2">
-            To prevent LIKE manipulation and spam, we generate a <strong>hashed device fingerprint</strong> when you LIKE an item or submit a report. This is a one-way hash — we cannot reverse it to identify you. It's only used to limit duplicate LIKEs and flag abusive reports.
-          </p>
-          <p className="text-[var(--text-secondary)] text-sm mb-2">
-            For rate limiting (preventing spam submissions), we read your IP address from the server request headers and <strong>immediately hash it with SHA-256</strong> before storing. We never store your raw IP address — only the irreversible hash. This hash cannot be used to identify you, but it lets us block repeated abuse from the same source.
-          </p>
-          <p className="text-[var(--text-secondary)] text-sm">
-            We also use <strong>Cloudflare Turnstile</strong> on submission forms to verify you're human. Turnstile does not track you across sites — see <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" className="text-[var(--brand)] underline underline-offset-2 hover:opacity-80">Cloudflare's privacy policy</a>.
-          </p>
-        </section>
-
-        {/* Form Submissions */}
-        <section className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--divider)]">
-          <div className="flex items-center gap-2.5 mb-3">
-            <FileText className="w-5 h-5 text-[var(--brand)] flex-shrink-0" />
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">Form Submissions</h2>
-          </div>
-          <p className="text-[var(--text-secondary)] text-sm mb-2">
-            When you submit an app, extension, feedback, or report, we store the data you type into the form. This may include:
-          </p>
-          <ul className="space-y-1.5 text-sm text-[var(--text-secondary)] mb-2">
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>Your name and contact info <strong>(optional — you can submit anonymously)</strong></li>
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>The content of your submission or feedback</li>
-            <li className="flex items-start gap-2"><span className="text-[var(--brand)] mt-0.5">•</span>Basic device info (browser, OS, screen size) attached to reports for debugging</li>
-          </ul>
-          <p className="text-xs text-[var(--text-secondary)] opacity-70">
-            This data is stored in our database (hosted on Supabase) and is only accessed by site administrators for review purposes.
-          </p>
-        </section>
-
-        {/* What We DON'T Do */}
-        <section className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--divider)]">
-          <div className="flex items-center gap-2.5 mb-3">
-            <Shield className="w-5 h-5 text-green-500 flex-shrink-0" />
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">What We Don't Do</h2>
-          </div>
-          <ul className="space-y-1.5 text-sm text-[var(--text-secondary)]">
-            <li className="flex items-start gap-2"><span className="text-green-500 mt-0.5">✗</span>No Google Analytics or any third-party analytics</li>
-            <li className="flex items-start gap-2"><span className="text-green-500 mt-0.5">✗</span>No tracking cookies or advertising pixels</li>
-            <li className="flex items-start gap-2"><span className="text-green-500 mt-0.5">✗</span>No selling, renting, or sharing your data with third parties</li>
-            <li className="flex items-start gap-2"><span className="text-green-500 mt-0.5">✗</span>No cross-site tracking of any kind</li>
-            <li className="flex items-start gap-2"><span className="text-green-500 mt-0.5">✗</span>No user accounts required for browsing</li>
-          </ul>
-        </section>
-
-        {/* Third-Party Links & Disclaimer */}
-        <section id="disclaimer" className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--divider)]">
-          <div className="flex items-center gap-2.5 mb-3">
-            <Globe className="w-5 h-5 text-[var(--brand)] flex-shrink-0" />
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">Third-Party Links & Disclaimer</h2>
-          </div>
-          <p className="text-[var(--text-secondary)] text-sm mb-2">
-            Miyomi is a directory — we list apps and extensions but <strong>have no affiliation</strong> with their developers. We don't guarantee external links are safe or functional. Use them at your own discretion.
-          </p>
-          <p className="text-[var(--text-secondary)] text-sm">
-            If you find a suspicious or broken listing, please report it using the feedback button so we can investigate.
-          </p>
-        </section>
-
-        {/* Contact & Data Removal */}
-        <section className="bg-[var(--bg-surface)] p-6 rounded-2xl border border-[var(--divider)]">
-          <div className="flex items-center gap-2.5 mb-3">
-            <Mail className="w-5 h-5 text-[var(--brand)] flex-shrink-0" />
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">Contact & Data Removal</h2>
-          </div>
-          <p className="text-[var(--text-secondary)] text-sm">
-            Want your submission data removed? Reach out via our GitHub repository or use the feedback forms on the site. We may update this policy occasionally — the date at the top always reflects the latest version.
-          </p>
-        </section>
-
+    </section>
+    <section>
+      <div className="mi-head">
+        <h2>Full privacy policy</h2>
+        <button type="button" aria-controls="mi-topics" onClick={() => {
+          list.current?.querySelectorAll('details').forEach(detail => { detail.open = !allOpen; });
+        }}>{allOpen ? 'Collapse all' : 'Expand all'}</button>
       </div>
-      <BackToTopButton />
-    </div>
-  );
+      <p className="mi-plain">You can browse without an account. We don’t sell your data.</p>
+      <div className="mi-panel" id="mi-topics" ref={list}>
+        {topics.map(({ id, Icon, heading, content }) => <details key={id} id={id}
+          onToggle={() => setAllOpen(!list.current?.querySelector('details:not([open])'))}>
+          <summary><Icon size={19} />{heading}<ChevronDown size={16}/></summary>
+          <div>{content}</div>
+        </details>)}
+      </div>
+    </section>
+    <section className="mi-invite">
+      <h2>Questions or removal requests?</h2>
+      <p>Tell us which listing or submission you mean and what you’d like to see, correct or remove. Include a way to reach you if you want a reply. Feedback may be forwarded to our team through Telegram, so keep sensitive details out of your message.</p>
+      <div><button type="button" onClick={() => setFeedback(true)}>Contact the team <ArrowUpRight size={17}/></button></div>
+      <p>If feedback is unavailable, ask a moderator for a private conversation on <a href="https://discord.gg/hfYtH9hrRm">Discord</a>.</p>
+    </section>
+    {feedback && <FeedbackPanel page="privacy-policy" onClose={() => setFeedback(false)} />}
+    <BackToTopButton />
+  </div>;
 }
