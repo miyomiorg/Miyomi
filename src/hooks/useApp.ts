@@ -26,7 +26,7 @@ export function useApp(appId: string): { app: AppData | null; loading: boolean }
       name: (data.name || '').trim(),
       description: data.description || '',
       version: data.version || undefined,
-      contentTypes: data.content_types || data.tags || [],
+      contentTypes: data.content_types || (data.tags ?? []).filter(tag => /^(manga|anime|light novel|multi)$/i.test(tag)),
       platforms: data.platforms || [],
       accentColor: data.icon_color || data.accent_color,
       logoUrl: data.icon_url,
@@ -41,7 +41,7 @@ export function useApp(appId: string): { app: AppData | null; loading: boolean }
       socialUrls: (Array.isArray(data.social_urls) && data.social_urls.length > 0)
         ? data.social_urls.filter((u: string) => u)
         : (data.discord_url ? [data.discord_url] : []),
-      tutorials: data.tutorials || [],
+      tutorials: Array.isArray(data.tutorials) ? data.tutorials as unknown as AppData['tutorials'] : [],
       forkOf: data.fork_of,
       upstreamUrl: data.upstream_url,
       status: data.status,

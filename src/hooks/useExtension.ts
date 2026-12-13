@@ -30,7 +30,7 @@ export function useExtension(extensionId: string): { extension: ExtensionData | 
       info: data.short_description || data.description || '',
       shortDescription: data.short_description,
       logoUrl: data.icon_url,
-      types: data.types || data.tags || [],
+      types: data.types || (data.tags ?? []).filter(tag => /^(manga|anime|light novel|multi)$/i.test(tag)),
       region: data.region || 'Global',
       language: data.language || '',
       accentColor: data.accent_color || data.icon_color,

@@ -5,7 +5,7 @@ import { useDetailTitle } from '../hooks/usePageTitle';
 import React, { useState } from 'react';
 import { ListingAbout } from '../components/ListingAbout';
 import { ListingBadges } from '../components/ListingBadges';
-import { Download, Copy, Globe, Clock, PlayCircle, BookOpen, ExternalLink } from 'lucide-react';
+import { Download, Copy, Globe, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { m as motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -28,7 +28,7 @@ import { detectPlatform, getPlatform } from '../utils/communityPlatforms';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from '../components/ui/carousel';
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures';
 import { getProviderIcon, resolveGitProvider } from '../utils/gitProviders';
-import { YouTubeEmbed } from '../components/YouTubeEmbed';
+import { ListingTutorials } from '../components/ListingTutorials';
 
 interface ExtensionDetailPageProps {
   extensionId: string;
@@ -198,8 +198,6 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
       })}
     </div>
   );
-  const tutorials = extension.tutorials ?? [];
-  const hasTutorials = tutorials.length > 0;
 
   return (
     <motion.div
@@ -215,8 +213,8 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
         <BackButton onClick={handleBackClick} />
 
         <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
           <DetailActions
@@ -288,7 +286,8 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
       </section>
 
       <CommunityRating type="extension" id={extension.id} />
-      <ListingAbout name={extension.name} description={extension.overview} highlights={extension.highlights} />
+      <ListingAbout name={extension.name} description={extension.overview} highlights={extension.highlights}
+        tags={extension.keywords} platforms={extension.platforms} types={extension.types} status={extension.devStatus} />
 
       {/* Supported Apps Section */}
       {supportedApps.length > 0 && (
@@ -349,85 +348,7 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
       )}
 
       {/* Tutorials & Guides Section */}
-      {hasTutorials && (
-        <div className="mb-6 sm:mb-8">
-          <h2
-            className="text-[var(--text-primary)] font-['Poppins',sans-serif] mb-4"
-            style={{ fontSize: '24px', fontWeight: 600 }}
-          >
-            Tutorials & Guides
-          </h2>
-          <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] mb-4" style={{ fontSize: '15px' }}>
-            Learn how to get the most out of {extension.name} with curated walkthroughs and documentation.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {tutorials.map((tutorial: any, index: number) => {
-              if (tutorial.type === 'video') {
-                return (
-                  <div
-                    key={`${tutorial.type}-${index}`}
-                    className="bg-[var(--bg-surface)] border border-[var(--divider)] rounded-2xl p-4 sm:p-5"
-                    style={{ boxShadow: '0 6px 20px 0 rgba(0,0,0,0.08)' }}
-                  >
-                    <div className="mb-3">
-                      <YouTubeEmbed url={tutorial.url} title={tutorial.title} />
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--chip-bg)] text-[var(--brand)]">
-                        <PlayCircle className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="text-[var(--text-primary)] font-['Inter',sans-serif]" style={{ fontWeight: 600, fontSize: '15px' }}>
-                          {tutorial.title}
-                        </h3>
-                        {tutorial.description && (
-                          <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] text-sm mt-1">
-                            {tutorial.description}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <a
-                  key={`${tutorial.type}-${index}`}
-                  href={tutorial.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex flex-col gap-3 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] p-4 sm:p-5 hover:border-[var(--brand)] hover:shadow-lg transition-all"
-                  style={{ boxShadow: '0 6px 20px 0 rgba(0,0,0,0.06)' }}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--chip-bg)] text-[var(--brand)]">
-                      <BookOpen className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-[var(--text-primary)] font-['Inter',sans-serif] flex items-center gap-2" style={{ fontWeight: 600, fontSize: '15px' }}>
-                        {tutorial.title}
-                        {tutorial.type === 'external' && (
-                          <ExternalLink className="w-3.5 h-3.5 text-[var(--text-tertiary)]" />
-                        )}
-                      </h3>
-                      {tutorial.description && (
-                        <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] text-sm mt-1">
-                          {tutorial.description}
-                        </p>
-                      )}
-                    </div>
-                    <span className="ml-auto text-[var(--text-secondary)] group-hover:text-[var(--brand)] transition-colors">
-                      &rarr;
-                    </span>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
+      <ListingTutorials tutorials={extension.tutorials} />
       {/* Support Information */}
       <div className="mb-6 sm:mb-8">
         <h2

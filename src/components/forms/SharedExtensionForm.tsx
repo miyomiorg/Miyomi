@@ -1,3 +1,4 @@
+import { TagPreview } from '@/components/ListingTags';
 import React, { useState, useEffect } from 'react';
 import { appsApi, guidesApi, groupsApi } from '@/services/api';
 import { AdminFormField, AdminInput, AdminTextarea, AdminSelect, AdminButton, Label } from '@/components/admin/AdminFormElements';
@@ -431,7 +432,7 @@ export function SharedExtensionForm({
                                 guidesData={guidesData}
                             />
                             <div className="text-xs text-[var(--text-secondary)]">
-                                Link internal guides or add external articles and video tutorials.
+                                Optional. Add a video on its own or attach one to a written guide.
                             </div>
                         </div>
                     </div>
@@ -523,6 +524,7 @@ export function SharedExtensionForm({
                                 options={TAG_OPTIONS}
                                 placeholder="Add tags..."
                             />
+                            <TagPreview tags={form.tags} types={form.types} platforms={form.platforms} status={form.dev_status} />
                         </div>
                     </div>
                 </div>

@@ -1,0 +1,22 @@
+.listing-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+  color: color-mix(in srgb, var(--brand) 28%, var(--text-primary));
+  font-size: .79rem;
+  line-height: 1.4;
+  font-weight: 550;
+}
+.listing-tags > svg { margin-right: 2px; flex: none; }
+.listing-tags > span {
+  padding: 4px 9px;
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent);
+  border-radius: 8px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.listing-tags > button { min-height: 36px; padding: 7px; cursor: pointer; }
+.listing-tags > button:hover { text-decoration: underline; }
