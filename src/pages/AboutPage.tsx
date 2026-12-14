@@ -76,13 +76,13 @@ export function AboutPage() {
         <a href="https://t.me/iitachiyomi"><TelegramIcon className="size-5"/> Telegram</a>
         <a href={github}><Github size={19}/> GitHub</a>
       </div>
-      <p>Other directories we use include <a href="https://everythingmoe.com/">EverythingMoe</a>, <a href="https://wotaku.wiki/">Wotaku</a> and <a href="https://theindex.moe/">TheIndex</a>.</p>
     </section>
 
     <section id="disclaimer">
       <h2>Before you download</h2>
       <p>Miyomi is independent of the developers we list. We link to their software and provide the directory as is. We can’t guarantee that a download is safe, available or compatible with your device. Check the source and permissions before installing.</p>
       <p>Spotted a problem? <button onClick={() => setFeedback(true)}>Send feedback</button> or <a href={github + '/issues/new'}>open a public issue</a>. For personal information, see our <Link to="/privacy-policy">Privacy Policy</Link>.</p>
+      <p className="border-t border-[var(--divider)] pt-5 text-sm">Other directories we use include <a href="https://everythingmoe.com/">EverythingMoe</a>, <a href="https://wotaku.wiki/">Wotaku</a> and <a href="https://theindex.moe/">TheIndex</a>.</p>
     </section>
     {feedback && <FeedbackPanel page="about" onClose={() => setFeedback(false)} />}
     <BackToTopButton />
