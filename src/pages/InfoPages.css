@@ -1,0 +1,140 @@
+.mi-info {
+  --accent-ink: color-mix(in srgb, var(--brand) 52%, var(--text-primary));
+  --muted: var(--text-secondary);
+  max-width: 840px;
+  margin: 6px auto 40px;
+  color: var(--text-primary);
+  font-size: 16px;
+  line-height: 1.62;
+}
+.mi-info > section { margin-top: 32px; scroll-margin-top: 104px }
+.mi-info :is(h1,h2) { font-family: Poppins,Inter,sans-serif; font-weight: 750; letter-spacing: -.035em; line-height: 1.2 }
+.mi-info h2 { font-size: clamp(20px,3vw,25px); margin-bottom: 14px }
+.mi-hero {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  container-type: inline-size;
+  background: #0a1738;
+  border-radius: 16px;
+  aspect-ratio: 2;
+}
+.mi-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1 }
+.mi-hero h1 {
+  position: absolute; left: 5%; top: 27%; color: #fff6df;
+  font: 1000 9cqw/.95 "Arial Black", Inter, system-ui, sans-serif;
+  text-transform: uppercase; letter-spacing: -.075em;
+  transform: rotate(-7deg) skewX(-12deg);
+  -webkit-text-stroke: .55cqw #06122e;
+  paint-order: stroke fill;
+  text-shadow: -.3cqw .95cqw #06122e, -.6cqw 1.4cqw #e84946;
+}
+.mi-hero h1 em { display: block; font-style: normal; color: #ffda68; font-size: 1.13em; margin-left: -.8cqw }
+.mi-hero h1::after { content: ''; display: block; width: 96%; height: 1.6cqw; transform: translate(-2%,1.9cqw) rotate(-2deg); background: #fff6df; clip-path: polygon(0 25%,27% 0,100% 20%,62% 50%,92% 70%,49% 68%,1% 100%) }
+.mi-policy h1 { font-size: 8.45cqw; top: 29%; text-shadow: -.3cqw .95cqw #06122e, -.6cqw 1.4cqw #11648a }
+.mi-policy h1 em { color: #83f7e1 }
+.mi-opening { margin: 25px 0 0 }
+.mi-opening h2 { font-size: clamp(27px,5vw,40px); font-weight: 850; letter-spacing: -.055em; margin-bottom: 9px }
+.mi-opening h2 span { color: var(--brand) }
+.mi-opening p { font-size: clamp(16px,2vw,18px); line-height: 1.56 }
+.mi-info section:not(.mi-invite,.mi-guide) > h2 { display: flex; align-items: center; gap: 10px }
+.mi-info section:not(.mi-invite,.mi-guide) > h2::before { content: ''; width: 12px; height: .84em; background: linear-gradient(90deg,var(--brand) 42%,transparent 42% 58%,var(--brand) 58%); transform: skewX(-16deg); margin-left: 3px }
+.mi-dir { display: grid; grid-template-columns: 1fr 1.06fr 1fr; gap: clamp(7px,1.9vw,14px) }
+.mi-dir a {
+  --ink: #8dd5ff;
+  isolation: isolate;
+  position: relative; overflow:hidden;
+  background: var(--ink); color: #0b1730;
+  padding: clamp(11px,3vw,21px);
+  display: flex; flex-direction: column;
+  border-radius: 12px; box-shadow: 0 3px 0 color-mix(in srgb, var(--ink) 56%, #101b32);
+  transition: transform .16s ease-out;
+}
+.mi-dir a:nth-child(2) { --ink: #c9afff }
+.mi-dir a:nth-child(3) { --ink: #ffda83 }
+.mi-dir a::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(#101d3e47 .9px, transparent 1.2px) 0 0/4px 4px; mask-image: linear-gradient(40deg, transparent 38%,#000 115%) }
+.mi-dir a::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #fff4; clip-path: polygon(0 0, 70% 0, 0 36%, 48% 19%, 0 54%) }
+.mi-dir a svg:first-child { transform: rotate(-12deg); fill: #fff9e8; filter: drop-shadow(-2px 2px 0 #19244455); margin: 3px 0 17px }
+.mi-dir a svg:last-child { position: absolute; right: 9px; top: 10px }
+.mi-info .mi-dir strong { font-size: clamp(26px,5vw,36px); line-height: 1; font-weight: 850; letter-spacing: -.06em; color: inherit }
+.mi-dir a span { font-weight: 700; font-size: clamp(12px,3.5vw,16px); letter-spacing: -.025em }
+.mi-dir a:focus-visible { outline-color: #101b32; outline-offset: -4px }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) { .mi-dir a:hover { transform: translateY(-4px) rotate(-1deg) } }
+.mi-info .mi-date { color: var(--muted); font-size: 13px; margin-top: 11px }
+.mi-info .mi-guide { margin-top: 22px }
+.mi-guide h2 { font-size: clamp(22px,5vw,28px) }
+.mi-options { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px }
+.mi-options button {
+  min-height: 68px; border: 1px solid var(--divider); border-radius: 12px; color: var(--text-primary);
+  background: var(--bg-surface); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4px;
+  font-size: 14px; font-weight: 600; position: relative;
+}
+.mi-options button[aria-pressed="true"] { background: var(--accent-ink); color: var(--bg-page); border-color: transparent }
+.mi-options button[aria-pressed="true"]::after { content:''; position:absolute; bottom:-6px; width:12px; height:12px; transform:rotate(45deg); background:inherit }
+.mi-options button:hover { border-color: var(--accent-ink) }
+.mi-options button:focus-visible { outline-offset: 2px }
+#mi-answer { margin-top: 12px; padding: 10px 0 0 7px; font-size: 15px; line-height: 1.5 }
+#mi-answer > div { position: relative; padding-left: 23px }
+#mi-answer > div:first-child { padding-bottom: 16px }
+#mi-answer > div:first-child::before { content:''; position: absolute; top:12px; bottom:-12px; left:0; border-left:2px dashed color-mix(in srgb,var(--brand) 40%,var(--divider)) }
+#mi-answer > div::after { content:''; position:absolute; top:6px; left:-5px; width:12px; height:12px; border-radius:50%; background:var(--bg-surface); border:3px solid var(--accent-ink) }
+#mi-answer > div + div::after { background:var(--accent-ink) }
+#mi-answer strong { display:block; margin-bottom: 3px }
+.mi-info .mi-plain { font-size: 15px; margin-bottom: 16px }
+.mi-info > p, .mi-info > section p { color: var(--muted); text-wrap: pretty }
+.mi-info strong { font-weight: 650; color: var(--text-primary) }
+.mi-info > section p + p { margin-top: 13px }
+.mi-info > section p :is(a,button), .mi-people a, .mi-head button { color: var(--accent-ink); font-weight: 600 }
+.mi-info > section p :is(a,button) { text-decoration: underline; text-underline-offset: .18em }
+.mi-info :is(button,summary) { cursor: pointer }
+.mi-info :is(button,summary,a):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; border-radius: 6px }
+.mi-panel { border: 1px solid var(--divider); background: var(--bg-surface); border-radius: 18px; overflow: hidden }
+.mi-panel > * + * { border-top: 1px solid var(--divider) }
+.mi-panel summary { display: flex; align-items: center; padding: 17px; gap: 14px; font-size: 16px; font-weight: 600; line-height: 1.4 }
+.mi-panel summary:hover, .mi-panel details[open] summary, .mi-social a:hover { background: color-mix(in srgb,var(--brand) 6%,var(--bg-surface)) }
+.mi-panel svg { flex-shrink: 0; color: var(--accent-ink) }
+.mi-panel :is(a,summary) > svg:last-child { color: var(--muted); margin-left: auto }
+.mi-people span { background: color-mix(in srgb,var(--brand) 12%,var(--bg-surface)); width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none }
+.mi-people p { font-size: 14px; font-weight: 400; line-height: 1.45; margin-top: 3px }
+.mi-people { display: grid; gap: 18px; margin-top: 20px }
+.mi-people > div { display: flex; align-items: center; gap: 14px }
+.mi-people span { border-radius: 50%; color: var(--accent-ink); font-weight: bold }
+.mi-people a { display: inline-flex; align-items: center; gap: 3px }
+.mi-invite { background: color-mix(in srgb,var(--brand) 7%,var(--bg-surface)); border: 1px solid color-mix(in srgb,var(--brand) 26%,var(--divider)); border-radius: 18px; padding: clamp(18px,4vw,29px) }
+.mi-invite h2 { margin-bottom: 8px }
+.mi-invite > div,.mi-social { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 0 }
+.mi-invite > div > *, .mi-social a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--divider) }
+.mi-invite > div > :first-child { color: var(--bg-page); background: var(--accent-ink); border-color: transparent }
+.mi-invite > div > *:hover { box-shadow: 0 0 0 2px var(--focus-ring) }
+.mi-invite div + p,.mi-social + p { margin-top: 16px; font-size: 14px }
+.mi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px }
+.mi-head h2 { margin: 0 }
+.mi-head button { min-height: 44px; font-size: 14px }
+.mi-panel summary { list-style: none; font-size: 15px; min-height: 62px }
+.mi-panel summary::-webkit-details-marker { display: none }
+.mi-panel details { scroll-margin-top: 112px }
+.mi-panel details[open] summary svg:last-child { transform: rotate(180deg) }
+.mi-panel details > div { padding: 16px 19px 22px; font-size: 15px }
+@media (min-width: 680px) {
+  .mi-options button { flex-direction: row; min-height: 52px; gap: 10px }
+  .mi-panel details > div { padding: 18px 50px 24px }
+  .mi-social a { flex: 1 }
+}
+@media (max-width: 560px) {
+  .mi-hero { margin: -6px -16px 0; border-radius: 0; clip-path:polygon(0 0,100% 0,100% 92%,0 100%) }
+  .mi-opening { margin-top: 14px }
+  .mi-social { display: grid; grid-template-columns: 1fr 1fr }
+  .mi-invite > div > * { flex: auto; padding-inline: 11px }
+  .mi-info > section { margin-top: 25px }
+}
+@media (max-width: 365px) {
+  .mi-panel summary { gap: 10px; padding: 14px 12px }
+  .mi-social a { padding-inline: 7px }
+  .mi-options button { font-size: 12px }
+  .mi-dir a { padding: 10px 7px }
+  .mi-dir a svg:first-child { width: 26px }
+  .mi-head button { font-size: 13px }
+}
+@media print {
+  .mi-panel details::details-content { content-visibility: visible; display: block }
+}
