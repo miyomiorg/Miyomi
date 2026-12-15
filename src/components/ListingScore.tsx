@@ -1,17 +1,29 @@
-import { ChevronRight, Star } from 'lucide-react';
-import type { ExtensionData } from '../types/data';
-import './ExtensionScore.css';
+import { ChevronRight, Download, Star } from 'lucide-react';
+import './ListingScore.css';
 
 const compactCount = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
-export function ExtensionScore({ extension, compact = false }: {
-  extension: Pick<ExtensionData, 'rating' | 'ratingCount'>;
+interface ScoreProps {
+  rating?: number;
+  ratingCount?: number;
   compact?: boolean;
-}) {
-  const { rating, ratingCount: count } = extension;
+  downloads?: number;
+  suggestion?: boolean;
+}
+
+export function ListingScore({ rating, ratingCount: count, compact, downloads, suggestion }: ScoreProps) {
   const rated = count !== undefined && count > 0 && rating !== undefined;
   const label = count === 1 ? 'rating' : 'ratings';
 
+  if (suggestion) {
+    if (count === undefined) return null;
+    return (
+      <span className="score-suggestion">
+        <Star size={13} aria-hidden fill={rated ? 'currentColor' : 'none'} />
+        {rated ? <>{rating.toFixed(1)} <span>({compactCount.format(count)})</span></> : 'Unrated'}
+      </span>
+    );
+  }
   return (
     <div className={compact ? 'ext-score ext-score-inline' : 'ext-score'}>
       {rated ? (
@@ -29,7 +41,12 @@ export function ExtensionScore({ extension, compact = false }: {
       ) : count === 0 ? (
         <span className="ext-score-empty"><Star size={15} aria-hidden />Unrated</span>
       ) : <span>Details</span>}
-      {!compact && <ChevronRight size={17} aria-hidden />}
+      {downloads != null && downloads > 0 ? (
+        <span className="score-downloads" title="Estimated downloads">
+          <Download size={14} aria-hidden />
+          <span className="sr-only">Estimated downloads </span>{compactCount.format(downloads)}
+        </span>
+      ) : !compact && <ChevronRight size={17} aria-hidden />}
     </div>
   );
 }

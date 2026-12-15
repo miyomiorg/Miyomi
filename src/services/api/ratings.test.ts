@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CacheManager } from '@/utils/cache';
-import { extensionScoresKey, ratingsApi } from './ratings';
+import { appScoresKey, extensionScoresKey, ratingsApi } from './ratings';
 
 function respond(data: unknown) {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true, data }))));
@@ -9,10 +9,29 @@ function respond(data: unknown) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  CacheManager.remove(appScoresKey);
   CacheManager.remove(extensionScoresKey);
 });
 
-describe('extension directory ratings', () => {
+describe('directory ratings', () => {
+  it('gets all app summaries in one request and rejects invalid scores', async () => {
+    const scores = [{ id: 'one', average: 3.75, count: 4 }];
+    respond(scores);
+    expect(await ratingsApi.appScores()).toEqual(scores);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/ratings/apps', expect.anything());
+    respond([{ id: 'one', average: 12, count: 1 }]);
+    await expect(ratingsApi.appScores()).rejects.toThrow('Invalid app ratings');
+  });
+
+  it.each([4, 0])('invalidates only the app directory after saving %i', async score => {
+    CacheManager.set(appScoresKey, []);
+    CacheManager.set(extensionScoresKey, []);
+    respond({ counts: [0, 0, 0, score ? 1 : 0, 0], mine: score });
+    await ratingsApi.set({ type: 'app', id: 'one' }, score);
+    expect(CacheManager.get(appScoresKey)).toBeNull();
+    expect(CacheManager.get(extensionScoresKey)).toEqual([]);
+  });
+
   it('reads all scores with one request and preserves fractional averages', async () => {
     const scores = [{ id: 'one', average: 4.5, count: 2 }, { id: 'two', average: 3, count: 1 }];
     respond(scores);

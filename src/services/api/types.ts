@@ -60,6 +60,7 @@ export interface DashboardData {
     pendingSubmissions: number;
     activeNotices: number;
     totalLikes: number;
+    totalRatings: number;
   };
   recentApps: Array<{ name: string; updatedAt: string }>;
   recentExtensions: Array<{ name: string; updatedAt: string }>;

@@ -1,10 +1,9 @@
-import { useMemo } from 'react';
-import { extensionScoresKey, ratingsApi } from '@/services/api/ratings';
+import { useListingScores, type DirectoryOptions } from './useListingScores';
 import { useDataCache } from './useDataCache';
 import { extensionsApi } from '@/services/api';
 import type { ExtensionData } from '../types/data';
 
-export function useExtensions(options: { enabled?: boolean; includeRatings?: boolean } = {}): { extensions: ExtensionData[]; loading: boolean } {
+export function useExtensions(options: DirectoryOptions = {}): { extensions: ExtensionData[]; loading: boolean } {
   const fetchExtensions = async (): Promise<ExtensionData[]> => {
     const data = await extensionsApi.list();
 
@@ -61,19 +60,6 @@ export function useExtensions(options: { enabled?: boolean; includeRatings?: boo
     { ttl: 1000 * 60 * 10, enabled: options.enabled } // 10 minutes fresh
   );
 
-  const { data: scores } = useDataCache(extensionScoresKey, ratingsApi.extensionScores, {
-    enabled: options.enabled !== false && options.includeRatings !== false,
-    ttl: 60_000,
-  });
-  const listings = useMemo(() => {
-    if (!extensions || !scores) return extensions ?? [];
-    // No summary row means unrated only after the summary request succeeds.
-    const byId = new Map(scores.map(row => [row.id, row]));
-    return extensions.map(ext => {
-      const row = byId.get(ext.id);
-      return { ...ext, rating: row?.average, ratingCount: row?.count ?? 0 };
-    });
-  }, [extensions, scores]);
-
+  const listings = useListingScores('extension', extensions, options);
   return { extensions: listings, loading };
 }

@@ -4,7 +4,7 @@ import type { ExtensionData } from '../types/data';
 import { FlagDisplay } from './FlagDisplay';
 import { useAccentColor } from '../hooks/useAccentColor';
 import { CardLink } from './CardLink';
-import { ExtensionScore } from './ExtensionScore';
+import { ListingScore } from './ListingScore';
 import { TagBadge } from './TagBadge';
 import { RepositoryStatus } from './RepositoryStatus';
 import { MatchedTagChips } from './MatchedTagChips';
@@ -74,7 +74,7 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
         />
       </div>
 
-      <ExtensionScore extension={extension} />
+      <ListingScore rating={extension.rating} ratingCount={extension.ratingCount} />
     </div>
   );
 });

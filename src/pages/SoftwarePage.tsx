@@ -8,7 +8,6 @@ import { ViewToggle } from '../components/ViewToggle';
 import type { AppData } from '../types/data';
 import { useAppMeta } from '../hooks/useAppMeta';
 import { useFeedbackState } from '../hooks/useFeedbackState';
-import { useLikes } from '../context/LikeContext';
 import { Skeleton } from '../components/ui/skeleton';
 import { canonicalPlatform } from '../utils/platformIcons';
 
@@ -16,7 +15,7 @@ interface SoftwarePageProps {
   onNavigate?: (path: string) => void;
 }
 
-type SortOption = 'name-asc' | 'name-desc' | 'updated-desc' | 'updated-asc' | 'rating' | 'downloads' | 'loved' | 'added-desc' | 'added-asc';
+type SortOption = 'name-asc' | 'name-desc' | 'updated-desc' | 'updated-asc' | 'rating-asc' | 'rating-desc' | 'downloads-asc' | 'downloads-desc' | 'added-desc' | 'added-asc';
 
 const contentTypes = ['All', 'Anime', 'Manga', 'Light Novel', 'Multi'];
 const platforms = ['All', 'Android', 'iOS', 'Windows', 'macOS', 'Linux', 'Web'];
@@ -62,6 +61,8 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
     if (typeof window === 'undefined') return 'name-asc';
     const val = new URLSearchParams(window.location.search).get('sort');
 
+    if (val === 'loved' || val === 'loved-desc' || val === 'rating') return 'rating-desc';
+    if (val === 'loved-asc') return 'rating-asc';
     return (val as SortOption) || 'name-asc';
   });
 
@@ -70,7 +71,7 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
     { id: 'name', label: 'Names', defaultDir: 'asc' },
     { id: 'updated', label: 'Updated', defaultDir: 'desc' },
     { id: 'downloads', label: 'Downloads', defaultDir: 'desc' },
-    { id: 'loved', label: 'Loved', defaultDir: 'desc' },
+    { id: 'rating', label: 'Rating', defaultDir: 'desc' },
     { id: 'added', label: 'Added', defaultDir: 'desc' },
   ] as const;
 
@@ -97,13 +98,9 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
   };
 
   const { isFeedbackOpen, handleToggle, handleClose } = useFeedbackState();
-  const { getLikeData } = useLikes();
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   // Filtering runs against a deferred copy so typing stays responsive.
   const deferredQuery = useDeferredValue(searchQuery);
-  // Likes only affect the order when sorting by "Loved" — otherwise a like
-  // toggle must not re-filter and re-sort the whole list.
-  const likeSort = sortBy.startsWith('loved') ? getLikeData : null;
   // Lower-cased search text built once per data load, not per keystroke × app.
   const searchIndex = useMemo(
     () => new Map(unifiedApps.map((app: AppData) => [app.id, [app.name, app.description, ...(app.keywords || [])].join(' ').toLowerCase()])),
@@ -192,10 +189,10 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
         }
         case 'downloads':
           return dir * ((a.downloads || 0) - (b.downloads || 0));
-        case 'loved': {
-          const aLoved = likeSort?.(a.id).count ?? 0;
-          const bLoved = likeSort?.(b.id).count ?? 0;
-          return dir * (aLoved - bLoved);
+        case 'rating': {
+          if (!a.ratingCount && !b.ratingCount) return 0;
+          if (!a.ratingCount || !b.ratingCount) return a.ratingCount ? -1 : 1;
+          return dir * ((a.rating ?? 0) - (b.rating ?? 0)) || b.ratingCount - a.ratingCount;
         }
         case 'added': {
           if (!a.createdAt && !b.createdAt) return 0;
@@ -209,7 +206,7 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
     });
 
     return filtered;
-  }, [unifiedApps, selectedContentType, selectedPlatform, deferredQuery, searchIndex, sortBy, likeSort]);
+  }, [unifiedApps, selectedContentType, selectedPlatform, deferredQuery, searchIndex, sortBy]);
 
 
   useEffect(() => {
@@ -364,7 +361,6 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
             {filteredAndSortedApps.map((app) => (
               <React.Fragment key={app.id}>
                 <AppGridCard
-                  appId={app.id}
                   name={app.name}
                   description={app.shortDescription || app.description}
                   tags={app.contentTypes as any}
@@ -373,10 +369,8 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
                   logoUrl={app.logoUrl}
                   rating={app.rating}
                   downloads={app.downloads}
-                  likes={app.likes}
+                  ratingCount={app.ratingCount}
 
-                  forkOf={app.forkOf}
-                  upstreamUrl={app.upstreamUrl}
                   isHighlighted={highlightedId === app.id || highlightedId === app.slug}
                   href={`/software/${app.slug || app.id}`}
                   onClick={clickHandlers.get(app.id)}
@@ -389,7 +383,6 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
             {filteredAndSortedApps.map((app) => (
               <React.Fragment key={app.id}>
                 <AppListCard
-                  appId={app.id}
                   name={app.name}
                   description={app.shortDescription || app.description}
                   tags={app.contentTypes as any}
@@ -398,9 +391,7 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
                   logoUrl={app.logoUrl}
                   rating={app.rating}
                   downloads={app.downloads}
-                  likes={app.likes}
-                  forkOf={app.forkOf}
-                  upstreamUrl={app.upstreamUrl}
+                  ratingCount={app.ratingCount}
                   isHighlighted={highlightedId === app.id || highlightedId === app.slug}
                   href={`/software/${app.slug || app.id}`}
                   onClick={clickHandlers.get(app.id)}

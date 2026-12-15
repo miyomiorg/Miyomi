@@ -10,22 +10,25 @@ import { isTrustedOrigin } from '../../lib/security.ts';
 export const ratingsRouter = new Hono<AppEnv>();
 
 // Public card summaries only. No voter lookup or cookie is needed to browse.
-ratingsRouter.get('/extensions', async (c) => {
-  try {
-    const rows = await createDb(c.env.DB).select({
-      id: ratings.itemId,
-      average: sql<number>`avg(${ratings.score})`,
-      count: sql<number>`count(*)`,
-    }).from(ratings)
-      .innerJoin(extensions, eq(extensions.id, ratings.itemId))
-      .where(and(eq(ratings.itemType, 'extension'), eq(extensions.status, 'approved')))
-      .groupBy(ratings.itemId);
-    return ok(c, rows);
-  } catch (error) {
-    console.error('[ratings] extension summaries failed', error instanceof Error ? error.name : 'Unknown error');
-    return fail(c, 500, 'Ratings unavailable');
-  }
-});
+for (const type of ['app', 'extension'] as const) {
+  ratingsRouter.get('/' + type + 's', async (c) => {
+    const table = type === 'app' ? apps : extensions;
+    try {
+      const rows = await createDb(c.env.DB).select({
+        id: ratings.itemId,
+        average: sql<number>`avg(${ratings.score})`,
+        count: sql<number>`count(*)`,
+      }).from(ratings)
+        .innerJoin(table, eq(table.id, ratings.itemId))
+        .where(and(eq(ratings.itemType, type), eq(table.status, 'approved')))
+        .groupBy(ratings.itemId);
+      return ok(c, rows);
+    } catch (error) {
+      console.error('[ratings] directory summaries failed', error instanceof Error ? error.name : 'Unknown error');
+      return fail(c, 500, 'Ratings unavailable');
+    }
+  });
+}
 
 ratingsRouter.on(['GET', 'POST'], '/:type/:id', async (c) => {
   c.header('Cache-Control', 'private, no-store');

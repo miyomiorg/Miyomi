@@ -34,7 +34,7 @@ function matchingTags(tags: string[], query: string): string[] {
  */
 export function useGlobalSearch(query: string, { includeRatings = false } = {}): SearchResult[] {
   const searching = query.trim().length > 0;
-  const { apps } = useAppMeta({ enabled: searching });
+  const { apps } = useAppMeta({ enabled: searching, includeRatings });
   const { extensions } = useExtensions({ enabled: searching, includeRatings });
   const { categories } = useGuideCategories({ enabled: searching });
   const { posts } = useBlogPosts({ enabled: searching, requirePublished: true });

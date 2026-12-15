@@ -13,7 +13,7 @@ function respondWith(data: unknown) {
 describe('admin dashboard response contract', () => {
   it('preserves aggregate keys (counts, recentApps, stats) as the Worker emits them', async () => {
     const payload = {
-      counts: { approvedApps: 136, approvedExtensions: 48, publishedGuides: 24, pendingSubmissions: 6, activeNotices: 0, totalLikes: 7631 },
+      counts: { approvedApps: 136, approvedExtensions: 48, publishedGuides: 24, pendingSubmissions: 6, activeNotices: 0, totalLikes: 7631, totalRatings: 127 },
       recentApps: [
         { name: 'Komikku', updatedAt: '2026-10-16T05:21:30.435Z' },
         { name: 'Foxlations', updatedAt: '2026-10-15T23:21:51.328Z' },
@@ -43,7 +43,7 @@ describe('admin dashboard response contract', () => {
 
   it('keeps an empty dashboard iterable', async () => {
     respondWith({
-      counts: { approvedApps: 0, approvedExtensions: 0, publishedGuides: 0, pendingSubmissions: 0, activeNotices: 0, totalLikes: 0 },
+      counts: { approvedApps: 0, approvedExtensions: 0, publishedGuides: 0, pendingSubmissions: 0, activeNotices: 0, totalLikes: 0, totalRatings: 0 },
       recentApps: [],
       recentExtensions: [],
       stats: { totalActions: 0, actionBreakdown: [], recentLogs: [], topContributors: [] },

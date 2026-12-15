@@ -1,16 +1,13 @@
 import React from 'react';
 import { TagBadge } from './TagBadge';
 import { PlatformBadge } from './PlatformBadge';
-import { Download, GitFork } from 'lucide-react';
 import { AppLogo } from './AppLogo';
-import { StarRating } from './StarRating';
+import { ListingScore } from './ListingScore';
 import { useAccentColor } from '../hooks/useAccentColor';
-import { LoveButton } from './LoveButton';
 import { MatchedTagChips } from './MatchedTagChips';
 import { CardLink } from './CardLink';
 
 interface AppGridCardProps {
-  appId: string;
   name: string;
   description: string;
   tags: Array<'Manga' | 'Anime' | 'Light Novel' | 'Multi'>;
@@ -19,20 +16,15 @@ interface AppGridCardProps {
   logoUrl?: string;
   rating?: number;
   downloads?: number;
-  likes?: number;
-  forkOf?: string;
-  upstreamUrl?: string;
+  ratingCount?: number;
   isHighlighted?: boolean;
-  hideLikes?: boolean;
   matchedTags?: string[];
   /** Detail page URL (real link: crawlable, middle-click opens a new tab). */
   href?: string;
   onClick?: () => void;
 }
 
-// Memoized: list pages re-render on every search keystroke / like change.
 export const AppGridCard = React.memo(function AppGridCard({
-  appId,
   name,
   description,
   tags,
@@ -41,10 +33,7 @@ export const AppGridCard = React.memo(function AppGridCard({
   logoUrl,
   rating,
   downloads,
-  hideLikes,
-  likes,
-  forkOf,
-  upstreamUrl,
+  ratingCount,
   isHighlighted,
   matchedTags,
   href,
@@ -116,35 +105,12 @@ export const AppGridCard = React.memo(function AppGridCard({
         </p>
       </div>
 
-      {/* Rating (Downloads moved to footer) */}
-      {rating && (
-        <div className="flex items-center justify-center sm:justify-start gap-3 mb-3">
-          <StarRating rating={rating} size="sm" />
-        </div>
-      )}
-
       <MatchedTagChips
         tags={matchedTags}
         className="justify-center sm:justify-start mb-3"
       />
 
-      {/* Footer Section: Love Button & Downloads */}
-      <div className="mt-auto pt-3 border-t border-[var(--divider)] w-full flex items-center justify-between">
-        {hideLikes ? <span className="text-xs font-medium text-[var(--text-secondary)]">View app</span> : <LoveButton itemId={appId} fallbackCount={likes || 0} />}
-
-        {downloads != null && downloads > 0 && (
-          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]" title="Estimated Downloads">
-            <Download className="w-3.5 h-3.5" />
-            <span className="font-medium font-sans">
-              {downloads >= 1000000
-                ? `${(downloads / 1000000).toFixed(1)}M`
-                : downloads >= 1000
-                  ? `${(downloads / 1000).toFixed(1)}k`
-                  : downloads}
-            </span>
-          </div>
-        )}
-      </div>
+      <ListingScore rating={rating} ratingCount={ratingCount} downloads={downloads} />
     </div>
   );
 });

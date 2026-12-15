@@ -6,7 +6,7 @@ import { FeedbackPanel } from '../components/FeedbackPanel';
 import { InfoHero } from './InfoHero';
 
 const actions = [
-  { label: 'Browse', Icon: Globe, local: 'Your browser saves your theme and layout so the site looks familiar next time.', service: 'You can browse without giving us your name or email. We check a browser ID for past likes on each visit. Cloudflare helps us measure traffic and block spam.' },
+  { label: 'Browse', Icon: Globe, local: 'Your browser saves your theme and layout so the site looks familiar next time.', service: 'You can browse without giving us your name or email. Cloudflare helps us measure traffic and block spam.' },
   { label: 'Rate', Icon: Star, local: 'A cookie saves a random voter ID for up to a year so you can change or undo your rating.', service: 'We save your score with the listing and that ID. Other readers see the combined results.' },
   { label: 'Report', Icon: MessageSquareText, local: 'Your browser includes details like screen size and language with your report.', service: 'We save the report and device details to investigate the issue, and your IP address to help prevent spam. Our team may receive a summary on Telegram.' },
   { label: 'Donate', Icon: Heart, local: 'The service you choose processes your payment under its own privacy policy.', service: 'Our supporter list may show your display name, donation date and amount. If you claim a reward, we use your receipt to confirm the donation.' },
@@ -15,7 +15,6 @@ const actions = [
 const topics = [
   { id: 'browsing', Icon: Globe, heading: 'Browsing Miyomi', content: <>
     <p>When you open a page, Cloudflare receives your IP address, the page address and details about your browser to deliver the site. We use Cloudflare’s traffic and security reports to see which pages people visit and spot abuse. We also count article views.</p>
-    <p>To look up past likes, your browser sends Miyomi an ID when the site loads. This happens even if you’ve never liked anything. If there’s no saved ID, your browser combines details about your screen, language, time zone, hardware and how it draws a test image into a code called a browser fingerprint. That code can let us recognize the same browser on future visits.</p>
     <p>We store IP addresses to limit repeated requests. Some forms also use Cloudflare Turnstile to check for automated activity. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a> explains how it handles data.</p>
   </> },
   { id: 'storage', Icon: MonitorSmartphone, heading: 'Cookies and browser storage', content: <>
@@ -24,11 +23,11 @@ const topics = [
   </> },
   { id: 'ratings', Icon: Star, heading: 'Ratings and likes', content: <>
     <p>The rating cookie contains a random ID and lasts up to one year. We save the ID, listing and score so you can change or remove your vote in the same browser. Other visitors see rating totals. If you block cookies, voting won’t work.</p>
-    <p>For likes, we use the browser identifier described above to recognize earlier choices and limit duplicates. A like can include browser and device information.</p>
+    <p>We keep earlier likes separate from star ratings. Older likes may include a browser ID and device information. Browsing the directory no longer checks for past likes.</p>
   </> },
   { id: 'submissions', Icon: MessageSquareText, heading: 'Submissions and reports', content: <>
     <p>We save suggestions, edits, reports and feedback in our database (Cloudflare D1) so the team can review them. This includes what you send, the page or listing involved and any name or contact details you provide. Approved content and contributor names can appear publicly.</p>
-    <p>A report can also include your IP address, browser identifier, operating system, screen size, language and time zone. These help us investigate problems and limit abuse.</p>
+    <p>A report can also include your IP address, browser identifier, operating system, screen size, language and time zone. The browser ID can be based on your screen, language, time zone, hardware and how your browser draws a test image. These details help us investigate problems and limit abuse.</p>
     <p>Our team may receive Telegram notifications with parts of your submission, including a message, name or contact details. Leave out passwords, payment details and sensitive documents.</p>
   </> },
   { id: 'support', Icon: Heart, heading: 'Donations and rewards', content: <>
@@ -62,7 +61,7 @@ export function PrivacyPolicyPage() {
 
   return <div className="mi-info">
     <InfoHero privacy />
-    <p className="mi-date">Last updated December 13, 2026</p>
+    <p className="mi-date">Last updated December 15, 2026</p>
     <section className="mi-guide">
       <h2>What happens when I…</h2>
       <div className="mi-options" role="group" aria-label="Choose an activity">

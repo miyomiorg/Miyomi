@@ -22,7 +22,7 @@ const types = ['All', 'Anime', 'Manga', 'Light Novel'];
 export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
   const location = useLocation();
 
-  const { apps: allApps } = useAppMeta();
+  const { apps: allApps } = useAppMeta({ includeRatings: false });
   const { extensions: unifiedExtensions, loading } = useExtensions();
 
   const availableApps = useMemo(() => {

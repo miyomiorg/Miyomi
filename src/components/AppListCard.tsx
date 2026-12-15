@@ -1,16 +1,13 @@
 import React from 'react';
 import { TagBadge } from './TagBadge';
-import { ExternalLink, Download, GitFork } from 'lucide-react';
 import { AppLogo } from './AppLogo';
 import { PlatformBadge } from './PlatformBadge';
-import { StarRating } from './StarRating';
+import { ListingScore } from './ListingScore';
 import { useAccentColor } from '../hooks/useAccentColor';
-import { LoveButton } from './LoveButton';
 import { MatchedTagChips } from './MatchedTagChips';
 import { CardLink } from './CardLink';
 
 interface AppListCardProps {
-  appId: string;
   name: string;
   description: string;
   tags: Array<'Manga' | 'Anime' | 'Light Novel' | 'Multi'>;
@@ -19,9 +16,7 @@ interface AppListCardProps {
   logoUrl?: string;
   rating?: number;
   downloads?: number;
-  likes?: number;
-  forkOf?: string;
-  upstreamUrl?: string;
+  ratingCount?: number;
   isHighlighted?: boolean;
   matchedTags?: string[];
   /** Detail page URL (real link: crawlable, middle-click opens a new tab). */
@@ -30,7 +25,6 @@ interface AppListCardProps {
 }
 
 export const AppListCard = React.memo(function AppListCard({
-  appId,
   name,
   description,
   tags,
@@ -39,9 +33,7 @@ export const AppListCard = React.memo(function AppListCard({
   logoUrl,
   rating,
   downloads,
-  likes,
-  forkOf,
-  upstreamUrl,
+  ratingCount,
   isHighlighted,
   matchedTags,
   href,
@@ -55,8 +47,6 @@ export const AppListCard = React.memo(function AppListCard({
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
-  // Was a <button> wrapping the like <button> (invalid nesting). Now a row
-  // whose title is a stretched link; CSS hover instead of motion.
   return (
     <div
       onClick={href ? undefined : onClick}
@@ -78,7 +68,7 @@ export const AppListCard = React.memo(function AppListCard({
         />
       </div>
 
-      {/* Content */}
+      {/* Listing content */}
       <div className="flex-1 min-w-0">
         <h3 className="font-['Inter',sans-serif] text-[var(--text-primary)] truncate mb-1" style={{ fontWeight: 600, fontSize: '15px' }}>
           {href ? <CardLink href={href} onNavigate={onClick}>{name}</CardLink> : name}
@@ -109,29 +99,9 @@ export const AppListCard = React.memo(function AppListCard({
           {description}
         </p>
         <MatchedTagChips tags={matchedTags} className="mt-1" />
-        {rating && (
-          <div className="flex items-center gap-1.5 mt-1">
-            <StarRating rating={rating} size="sm" />
-          </div>
-        )}
       </div>
 
-      {/* Right side: Action & Downloads */}
-      <div className="flex flex-col items-end justify-center self-stretch flex-shrink-0 pl-3 border-l border-[var(--divider)]/30 border-dashed ml-2 gap-2">
-        <LoveButton itemId={appId} fallbackCount={likes || 0} />
-        {downloads ? (
-          <div className="flex items-center gap-1 text-xs text-[var(--text-secondary)] font-medium font-sans">
-            <Download className="w-3.5 h-3.5 opacity-70" />
-            <span>
-              {downloads >= 1000000
-                ? `${(downloads / 1000000).toFixed(1)}M`
-                : downloads >= 1000
-                  ? `${(downloads / 1000).toFixed(1)}k`
-                  : downloads}
-            </span>
-          </div>
-        ) : <div />}
-      </div>
+      <ListingScore rating={rating} ratingCount={ratingCount} downloads={downloads} compact />
     </div>
   );
 });

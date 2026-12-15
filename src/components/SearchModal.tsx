@@ -1,3 +1,4 @@
+import { ListingScore } from './ListingScore';
 import { BookOpen, FileText, Search, X, ArrowRight } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -53,7 +54,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = useGlobalSearch(query);
+  const results = useGlobalSearch(query, { includeRatings: true });
   const showResults = query.trim().length > 0;
   const limitedResults = results.slice(0, 10);
 
@@ -189,10 +190,13 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
                           {/* Info */}
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <h4 className="font-medium text-[var(--text-primary)] truncate">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-0.5">
+                              <h4 className="basis-full sm:basis-auto sm:max-w-[60%] font-medium text-[var(--text-primary)] truncate">
                                 {result.name}
                               </h4>
+                              {(result.type === 'app' || result.type === 'extension') && (
+                                <ListingScore rating={result.rating} ratingCount={result.ratingCount} suggestion />
+                              )}
                               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium uppercase ${RESULT_TYPE_CLASSES[result.type]}`}>
                                 {RESULT_TYPE_LABELS[result.type]}
                               </span>
@@ -211,7 +215,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                           </div>
 
                           {/* Arrow */}
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity text-[var(--text-secondary)]">
+                          <div className="hidden sm:block opacity-0 group-hover:opacity-100 transition-opacity text-[var(--text-secondary)]">
                             <ArrowRight className="w-4 h-4" />
                           </div>
                         </button>

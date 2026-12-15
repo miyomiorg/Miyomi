@@ -1,13 +1,13 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from './http.ts';
 
-const scoresPath = '/api/ratings/extensions';
+const scorePaths = new Set(['/api/ratings/apps', '/api/ratings/extensions']);
 const cacheVersion = 'v10';
 
 // Explicit allow-list: never cache admin, fingerprint-specific likes or
 // writes. Unknown routes opt out.
 function policy(path: string): { ttl: number; query: string[] } | null {
-  if (path === scoresPath) return { ttl: 15, query: [] };
+  if (scorePaths.has(path)) return { ttl: 15, query: [] };
   if (path === '/api/likes/counts') return { ttl: 60, query: [] };
   if (/^\/api\/(apps|extensions)(\/[^/]+(\/compatible)?)?$/.test(path)) return { ttl: 60, query: [] };
   if (/^\/api\/guides(\/[^/]+)?$/.test(path)) return { ttl: 60, query: ['category'] };
@@ -81,11 +81,12 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
     return;
   }
   // A changed vote only invalidates the public aggregate. Personal ratings stay private.
-  if (c.req.method === 'POST' && c.req.path.startsWith('/api/ratings/extension/')) {
+  const vote = c.req.method === 'POST' && /^\/api\/ratings\/(app|extension)\//.exec(c.req.path);
+  if (vote) {
     await next();
     c.header('Cache-Control', 'private, no-store');
     if (c.res.ok) {
-      const url = new URL(scoresPath, c.req.url);
+      const url = new URL('/api/ratings/' + vote[1] + 's', c.req.url);
       url.searchParams.set('__public_cache', cacheVersion);
       scope.scoresGeneration++;
       scope.keys.delete(url.href);
@@ -117,7 +118,7 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
   // Version the cache namespace when response contracts change.
   url.searchParams.set('__public_cache', cacheVersion);
   const key = new Request(url.toString());
-  const currentGeneration = () => scope.generation + (c.req.path === scoresPath ? scope.scoresGeneration : 0);
+  const currentGeneration = () => scope.generation + (scorePaths.has(c.req.path) ? scope.scoresGeneration : 0);
   const generation = currentGeneration();
   // Expired-key sweep only when the map grows (not a full walk per request).
   if (scope.keys.size >= 1024) {
