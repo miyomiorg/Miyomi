@@ -2,7 +2,6 @@ import { useRouteTitle } from "./hooks/usePageTitle";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { Toaster } from "./components/ui/sonner";
 import { ThemeProvider } from "./components/ThemeProvider";
-import { LikeProvider } from "./context/LikeContext";
 import { Navbar } from "./components/Navbar";
 import { BottomNavigation } from "./components/BottomNavigation";
 import { Footer } from "./components/Footer";
@@ -134,7 +133,6 @@ function PublicApp() {
   const toggleMobileMenu = useCallback(() => setMobileMenuOpen((open) => !open), []);
 
   return (
-    <LikeProvider>
       <div className="min-h-dvh bg-[var(--bg-page)] font-['Inter',sans-serif] flex flex-col">
         <Toaster position="top-center" />
 
@@ -183,7 +181,6 @@ function PublicApp() {
         {/* Footer */}
         <Footer />
       </div>
-    </LikeProvider>
   );
 }
 

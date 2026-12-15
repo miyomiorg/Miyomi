@@ -115,7 +115,7 @@ export function AdminLikesPage() {
     return (
         <div>
             <div className="flex items-center justify-between mb-6">
-                <h1 className="text-2xl font-bold font-['Poppins',sans-serif]" style={{ color: 'var(--text-primary)' }}>Likes</h1>
+                <h1 className="text-2xl font-bold font-['Poppins',sans-serif]" style={{ color: 'var(--text-primary)' }}>Legacy likes</h1>
                 <button
                     onClick={handleExport}
                     className="flex items-center gap-2 px-4 py-2 rounded-lg border"

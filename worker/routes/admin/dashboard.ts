@@ -49,7 +49,7 @@ dashboardRouter.get('/', requireAdmin(), requireMinRole('moderator'), async (c) 
       [publishedGuides],
       [pendingSubs],
       [activeNotices],
-      [likesTotal],
+      [totals],
       recentApps,
       recentExts,
       [totalActions],
@@ -63,6 +63,10 @@ dashboardRouter.get('/', requireAdmin(), requireMinRole('moderator'), async (c) 
       db.select({ n: sql<number>`count(*)` }).from(submissions).where(eq(submissions.status, 'pending')),
       db.select({ n: sql<number>`count(*)` }).from(notices).where(eq(notices.active, true)),
       db.select({
+        ratings: sql<number>`(SELECT count(*) FROM ratings r JOIN apps a ON r.item_id = a.id
+          WHERE r.item_type = 'app' AND a.status = 'approved') +
+          (SELECT count(*) FROM ratings r JOIN extensions e ON r.item_id = e.id
+          WHERE r.item_type = 'extension' AND e.status = 'approved')`,
         n: sql<number>`(SELECT COALESCE(SUM(likes_count), 0) FROM apps) + (SELECT COALESCE(SUM(likes_count), 0) FROM extensions)`,
       }).from(sql`(SELECT 1)`),
       db.select({ name: apps.name, updatedAt: apps.updatedAt }).from(apps).orderBy(desc(apps.updatedAt)).limit(3),
@@ -93,7 +97,8 @@ dashboardRouter.get('/', requireAdmin(), requireMinRole('moderator'), async (c) 
         publishedGuides: publishedGuides.n,
         pendingSubmissions: pendingSubs.n,
         activeNotices: activeNotices.n,
-        totalLikes: likesTotal.n,
+        totalLikes: totals.n,
+        totalRatings: totals.ratings,
       },
       recentApps,
       recentExtensions: recentExts,

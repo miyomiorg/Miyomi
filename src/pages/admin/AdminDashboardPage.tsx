@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { dashboardApi } from '@/services/api';
 import { useAdmin } from '@/hooks/useAdmin';
-import { AppWindow, Puzzle, Inbox, Bell, Heart, BookOpen, TrendingUp, Clock, Award, Activity } from 'lucide-react';
+import { AppWindow, Puzzle, Inbox, Bell, Star, BookOpen, TrendingUp, Clock, Award, Activity } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 interface Metrics {
@@ -10,7 +10,7 @@ interface Metrics {
   guides: number;
   pendingSubmissions: number;
   activeNotices: number;
-  totalLikes: number;
+  totalRatings: number;
 }
 
 interface ContributionStats {
@@ -22,7 +22,7 @@ interface ContributionStats {
 
 export function AdminDashboardPage() {
   const { isSuperAdmin } = useAdmin();
-  const [metrics, setMetrics] = useState<Metrics>({ apps: 0, extensions: 0, guides: 0, pendingSubmissions: 0, activeNotices: 0, totalLikes: 0 });
+  const [metrics, setMetrics] = useState<Metrics>({ apps: 0, extensions: 0, guides: 0, pendingSubmissions: 0, activeNotices: 0, totalRatings: 0 });
   const [loading, setLoading] = useState(true);
   const [recentActivity, setRecentActivity] = useState<Array<{ type: string; name: string; date: string }>>([]);
   const [contributionStats, setContributionStats] = useState<ContributionStats>({ totalActions: 0, actionBreakdown: [], recentLogs: [], topContributors: [] });
@@ -38,7 +38,7 @@ export function AdminDashboardPage() {
           guides: data.counts.publishedGuides,
           pendingSubmissions: data.counts.pendingSubmissions,
           activeNotices: data.counts.activeNotices,
-          totalLikes: data.counts.totalLikes,
+          totalRatings: data.counts.totalRatings,
         });
 
         const activity = [
@@ -79,7 +79,7 @@ export function AdminDashboardPage() {
     { label: 'Guides', value: metrics.guides, icon: BookOpen, color: '#06B6D4' },
     { label: 'Pending', value: metrics.pendingSubmissions, icon: Inbox, color: '#F59E0B' },
     { label: 'Notices', value: metrics.activeNotices, icon: Bell, color: '#10B981' },
-    { label: 'Likes', value: metrics.totalLikes, icon: Heart, color: '#EF4444' },
+    { label: 'Ratings', value: metrics.totalRatings, icon: Star, color: '#D99A23' },
   ];
 
   const actionColors: Record<string, string> = {

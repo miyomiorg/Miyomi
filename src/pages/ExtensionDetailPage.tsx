@@ -375,18 +375,15 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
                 <CarouselItem key={app.id} className="pl-4 basis-1/2 md:basis-1/2 lg:basis-1/3">
                   <div className="h-full">
                     <AppGridCard
-                      hideLikes
-                      appId={app.id}
                       name={app.name}
                       description={app.shortDescription || app.description}
                       tags={app.contentTypes as any}
                       platforms={app.platforms as any}
                       accentColor={app.accentColor}
                       logoUrl={app.logoUrl}
+                      rating={app.rating}
+                      ratingCount={app.ratingCount}
                       downloads={app.downloads}
-
-                      forkOf={app.forkOf}
-                      upstreamUrl={app.upstreamUrl}
                       href={`/software/${app.slug || app.id}`}
                       onClick={() => onNavigate?.(`/software/${app.slug || app.id}`)}
                     />

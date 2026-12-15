@@ -276,7 +276,6 @@ export function SearchPage({ onNavigate }: SearchPageProps) {
               {result.type === 'app' && (
                 view === 'grid' ? (
                   <AppGridCard
-                    appId={result.id}
                     name={result.name}
                     description={result.shortDescription || result.description}
                     tags={result.contentTypes || []}
@@ -285,16 +284,13 @@ export function SearchPage({ onNavigate }: SearchPageProps) {
                     logoUrl={result.logoUrl}
                     rating={result.rating}
                     downloads={result.downloadCount || result.downloads}
-                    likes={result.likes}
-                    forkOf={result.forkOf}
-                    upstreamUrl={result.upstreamUrl}
+                    ratingCount={result.ratingCount}
                     matchedTags={result.matchedTags}
                     href={`/software/${result.slug || result.id}`}
                     onClick={() => handleResultClick(result)}
                   />
                 ) : (
                   <AppListCard
-                    appId={result.id}
                     name={result.name}
                     description={result.shortDescription || result.description}
                     tags={result.contentTypes || []}
@@ -303,9 +299,7 @@ export function SearchPage({ onNavigate }: SearchPageProps) {
                     logoUrl={result.logoUrl}
                     rating={result.rating}
                     downloads={result.downloadCount || result.downloads}
-                    likes={result.likes}
-                    forkOf={result.forkOf}
-                    upstreamUrl={result.upstreamUrl}
+                    ratingCount={result.ratingCount}
                     matchedTags={result.matchedTags}
                     href={`/software/${result.slug || result.id}`}
                     onClick={() => handleResultClick(result)}

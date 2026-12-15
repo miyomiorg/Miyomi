@@ -1,8 +1,9 @@
+import { useListingScores, type DirectoryOptions } from './useListingScores';
 import { useDataCache } from './useDataCache';
 import { appsApi } from '@/services/api';
 import type { AppData } from '../types/data';
 
-export function useAppMeta(options: { enabled?: boolean } = {}): { apps: AppData[]; loading: boolean } {
+export function useAppMeta(options: DirectoryOptions = {}): { apps: AppData[]; loading: boolean } {
   const fetchApps = async (): Promise<AppData[]> => {
     const data = await appsApi.list();
 
@@ -37,8 +38,6 @@ export function useAppMeta(options: { enabled?: boolean } = {}): { apps: AppData
       upstreamUrl: app.upstream_url,
       status: app.status,
       downloads: app.download_count || undefined,
-      likes: app.likes_count || undefined,
-      rating: app.metadata?.rating || undefined,
       createdAt: app.created_at || undefined,
     }));
   };
@@ -49,5 +48,6 @@ export function useAppMeta(options: { enabled?: boolean } = {}): { apps: AppData
     { ttl: 1000 * 60 * 5, enabled: options.enabled } // 5 minutes fresh
   );
 
-  return { apps: apps || [], loading };
+  const listings = useListingScores('app', apps, options);
+  return { apps: listings, loading };
 }

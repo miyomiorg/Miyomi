@@ -46,6 +46,7 @@ export interface AppData {
     socialUrls?: string[];
     tutorials?: readonly AppTutorial[];
     rating?: number;
+    ratingCount?: number;
     downloads?: number;
     likes?: number;
     forkOf?: string;

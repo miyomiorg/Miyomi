@@ -54,7 +54,7 @@ const navSections: NavSection[] = [
   {
     label: 'Engagement',
     items: [
-      { path: '/admin/likes', label: 'Likes', icon: Heart },
+      { path: '/admin/likes', label: 'Legacy likes', icon: Heart },
       { path: '/admin/notices', label: 'Notices', icon: Bell },
       { path: '/admin/donations', label: 'Donations', icon: DollarSign },
     ]

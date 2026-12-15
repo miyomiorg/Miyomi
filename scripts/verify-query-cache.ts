@@ -309,6 +309,24 @@ try {
   sqlite.exec("UPDATE admins SET totp_secret = NULL WHERE id = 'admin'");
   assert.equal((await request('/api/admin/settings', auth)).response.status, 403, '2FA changes take effect on next request');
 
+  // Same ID, different item types. A pending app and legacy likes must not affect public stars.
+  sqlite.exec(`
+    INSERT INTO extensions (id, name, status) VALUES ('app', 'Shared ID', 'approved');
+    INSERT INTO apps (id, name, status) VALUES ('hidden-app', 'Pending', 'pending');
+    INSERT INTO ratings (item_type, item_id, voter_id, score) VALUES
+      ('app', 'app', 'first', 4), ('app', 'app', 'second', 5),
+      ('app', 'hidden-app', 'first', 3), ('extension', 'app', 'first', 2);
+  `);
+  for (const [kind, average, count] of [['apps', 4.5, 2], ['extensions', 2, 1]] as const) {
+    const { response } = await request('/api/ratings/' + kind);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('set-cookie'), null);
+    assert.deepEqual((await response.json()).data, [{ id: 'app', average, count }]);
+  }
+  const dashboard = await request('/api/admin/dashboard', mod);
+  assert.equal((await dashboard.response.json()).data.counts.totalRatings, 3);
+  console.log('PASS: public stars exclude hidden listings, voter data and legacy likes');
+
   const plan = sqlite.prepare('EXPLAIN QUERY PLAN SELECT item_id FROM likes WHERE device_fingerprint = ?').all('fixture');
   assert.match(JSON.stringify(plan), /COVERING INDEX idx_likes_fingerprint_item/);
   console.log('PASS: cache hits use zero D1 queries; expiry, filters, CORS, auth/likes isolation, view counts, rate limits, 2FA and fingerprint index verified');

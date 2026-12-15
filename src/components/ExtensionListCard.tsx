@@ -3,7 +3,7 @@ import type { ExtensionData } from '../types/data';
 import { CardLink } from './CardLink';
 import { FlagDisplay } from './FlagDisplay';
 import { useAccentColor } from '../hooks/useAccentColor';
-import { ExtensionScore } from './ExtensionScore';
+import { ListingScore } from './ListingScore';
 import { AppLogo } from './AppLogo';
 import { TagBadge } from './TagBadge';
 import { RepositoryStatus } from './RepositoryStatus';
@@ -71,7 +71,7 @@ export const ExtensionListCard = React.memo(function ExtensionListCard({ extensi
         <MatchedTagChips tags={matchedTags} className="mt-1" />
       </div>
 
-      <ExtensionScore extension={extension} compact />
+      <ListingScore rating={extension.rating} ratingCount={extension.ratingCount} compact />
     </div>
   );
 });
