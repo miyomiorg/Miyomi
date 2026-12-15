@@ -9,7 +9,7 @@ import { RepositoryStatus } from '../components/RepositoryStatus';
 import { ListingAbout } from '../components/ListingAbout';
 import { ListingBadges } from '../components/ListingBadges';
 import '../styles/detail-v5.css';
-import { Download, Globe, GitFork } from 'lucide-react';
+import { Download, Globe } from 'lucide-react';
 import { m as motion } from "motion/react";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ExtensionGridCard } from '../components/ExtensionGridCard';
@@ -229,11 +229,10 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
   const downloadUrl = app.getApp || release?.url;
   const ProviderIcon = getProviderIcon(resolvedGitProvider);
   const summary = app.shortDescription?.trim() || app.description;
-  const forkLabel = 'Fork of ' + app.forkOf;
   // Legacy records can store a software slug instead of an external URL.
   const upstream = app.upstreamUrl && /^[\w-]+$/.test(app.upstreamUrl)
     ? '/software/' + app.upstreamUrl
-    : app.upstreamUrl;
+    : app.upstreamUrl?.replace(/^https?:\/\/miyomi\.pages\.dev(\/software\/)/i, '$1');
 
   return (
     <motion.div
@@ -270,18 +269,11 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
           className="v5-logo" textClassName="text-3xl" roundedClass="rounded-2xl" eager />
         <h1>{app.name}</h1>
         <RepositoryStatus status={app.devStatus} />
-        {(authorInfo || app.forkOf) && (
+        {authorInfo && (
           <div className="v5-credits">
-            {authorInfo && <span>by {authorInfo.url
+            <span>by {authorInfo.url
               ? <a href={authorInfo.url} target="_blank" rel="noopener noreferrer">{authorInfo.name}</a>
-              : <strong>{authorInfo.name}</strong>}</span>}
-            {app.forkOf && (upstream
-              ? <a className="v5-fork" href={upstream} title={forkLabel} aria-label={forkLabel}>
-                  <GitFork size={18} aria-hidden />
-                </a>
-              : <span className="v5-fork" role="img" aria-label={forkLabel} title={forkLabel}>
-                  <GitFork size={18} aria-hidden />
-                </span>)}
+              : <strong>{authorInfo.name}</strong>}</span>
           </div>
         )}
         {summary && <p className="v5-summary"><span className={app.shortDescription?.trim() ? undefined : "line-clamp-3"}>{summary}</span></p>}
@@ -316,6 +308,7 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
       </section>
       <CommunityRating type="app" id={app.id} />
       <ListingAbout name={app.name} description={app.description} highlights={app.highlights}
+        forkOf={app.forkOf?.trim()} upstreamUrl={upstream}
         tags={app.keywords} platforms={app.platforms} types={app.contentTypes} status={app.devStatus} />
 
       {/* Supported Extensions Section */}
@@ -353,7 +346,6 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
                 <CarouselItem key={ext.id} className="pl-4 basis-1/2 md:basis-1/2 lg:basis-1/3">
                   <div className="h-full">
                     <ExtensionGridCard
-                      hideLikes
                       extension={ext}
                       onSelect={(extId) => onNavigate?.(`/extensions/${ext.slug || ext.id}`)}
                     />

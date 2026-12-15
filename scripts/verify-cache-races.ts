@@ -48,6 +48,10 @@ app.get('/api/apps/vary', c => { calls++; c.header('Vary', '*'); return c.text('
 app.get('/api/apps/no-store', c => { calls++; c.header('Cache-Control', 'private, no-store'); return c.text(`secret-${calls}`); });
 let fail = true;
 app.get('/api/apps/failure', c => { calls++; return c.text(fail ? 'failed' : 'recovered', fail ? 500 : 200); });
+let score = 3;
+app.get('/api/ratings/extensions', c => c.json([{ average: score }]));
+app.get('/api/ratings/extension/test', c => c.json({ mine: score }));
+app.post('/api/ratings/extension/test', c => { score = 5; return c.json({ mine: score }); });
 const env = { DB: {} } as AppEnv['Bindings'];
 const request = (path = '/api/apps', init?: RequestInit) => app.request(`https://test.invalid${path}`, init, env);
 
@@ -94,4 +98,14 @@ try {
   assert.equal(await (await request('/api/apps/failure')).text(), 'recovered');
   assert.equal((await request('/api/apps/failure')).headers.get('X-Cache'), 'HIT');
   console.log('PASS: auth flight isolation; Set-Cookie/Vary/error exclusion; error recovery; write-vs-read and write-vs-cache.put invalidation races');
+  const scores = '/api/ratings/extensions';
+  const personal = '/api/ratings/extension/test';
+  assert.deepEqual(await (await request(scores)).json(), [{ average: 3 }]);
+  assert.equal((await request(scores)).headers.get('X-Cache'), 'HIT');
+  assert.equal((await request(personal)).headers.get('Cache-Control'), 'private, no-store');
+  assert.equal((await request(personal, { method: 'POST' })).headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(await (await request(scores)).json(), [{ average: 5 }]);
+  assert.equal((await request(scores)).headers.get('X-Cache'), 'HIT');
+  console.log('PASS: public score invalidated on vote, personal ratings never cached');
+
 } finally { Reflect.deleteProperty(globalThis, 'caches'); }

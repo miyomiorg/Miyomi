@@ -5,15 +5,16 @@ import { useDetailTitle } from '../hooks/usePageTitle';
 import React, { useState } from 'react';
 import { ListingAbout } from '../components/ListingAbout';
 import { ListingBadges } from '../components/ListingBadges';
-import { Download, Copy, Globe, Clock } from 'lucide-react';
+import { ArrowRight, Download, Copy, Globe, Clock, ChevronDown, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { m as motion } from 'motion/react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AppGridCard } from '../components/AppGridCard';
 import { CommunityRating } from '../components/CommunityRating';
 import '../styles/detail-v5.css';
 import { FlagDisplay } from '../components/FlagDisplay';
 import { useAccentColor } from '../hooks/useAccentColor';
+import type { ExtensionData } from '../types/data';
 import { useExtension } from '../hooks/useExtension';
 import { DetailActions } from '../components/DetailActions';
 import { RepositoryStatus } from '../components/RepositoryStatus';
@@ -35,8 +36,56 @@ interface ExtensionDetailPageProps {
   onNavigate?: (path: string) => void;
 }
 
+const updateLabels = { catalogue: 'Catalogue updated', release: 'Latest release', activity: 'Source activity' };
+
+function ExtensionMeta({ extension }: { extension: ExtensionData }) {
+  const region = (extension.language || extension.region || '').trim();
+  const languages = region.split(',').map(code => code.trim()).filter(Boolean);
+  const global = languages.some(code => /^(?:all|global|multi|multilingual|multi language)$/i.test(code));
+  const verified = extension.verifiedUpdate;
+  const sourceDate = verified?.date || extension.lastUpdated;
+  const date = sourceDate && new Date(sourceDate.length === 10 ? sourceDate + 'T00:00:00' : sourceDate);
+  const valid = date && Number.isFinite(date.getTime());
+  if (!languages.length && !valid) return null;
+  const stamp = valid && <time dateTime={sourceDate}>{date.toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric',
+  })}</time>;
+  return (
+    <div className="v5-repo-meta">
+      {!!languages.length && <div className="v5-language">
+        {global ? <><Globe size={16} aria-hidden />Multilingual</> : (
+          <FlagDisplay region={region} size="small" className="flex-wrap justify-center" />
+        )}
+      </div>}
+      {stamp && (verified ? (
+        <details key={verified.url}>
+          <summary>
+            <Clock size={15} aria-hidden />
+            <span>{updateLabels[verified.kind]} {stamp}</span>
+            <ChevronDown size={15} aria-hidden />
+          </summary>
+          <div className="v5-update-info">
+            <p>{verified.kind === 'catalogue' ? 'The list of available extensions changed. Individual extensions may have different versions.'
+              : verified.kind === 'release' ? 'The project published a stable release on GitHub.'
+              : 'The project changed on GitHub. An installable update may still be pending.'}</p>
+            <span>Last checked {new Date(verified.checked).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+            <a href={verified.url} target="_blank" rel="noopener noreferrer">View on GitHub <ExternalLink size={14} aria-hidden /></a>
+          </div>
+        </details>
+      ) : <div className="v5-reported"><Clock size={15} aria-hidden /><span>Reported update {stamp}</span></div>)}
+    </div>
+  );
+}
+
 export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetailPageProps) {
   const { extension, loading: extensionLoading } = useExtension(extensionId);
+  const discontinued = extension?.devStatus === 'discontinued';
+  const replacementId = discontinued ? extension.replacementId : undefined;
+  const { extension: target, loading: checkingReplacement } = useExtension(
+    replacementId !== extension?.id ? replacementId : undefined,
+  );
+  const replacement = target && target.id === replacementId && target.id !== extension?.id &&
+    (!target.devStatus || target.devStatus === 'active') ? target : undefined;
   useDetailTitle('extensions', extensionLoading, extension?.name, extension?.seoTitle);
   const { apps: allApps } = useAppMeta();
 
@@ -122,12 +171,6 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
     }
   };
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return 'Unknown';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  };
-
   const resolvedGitProvider = React.useMemo(() => resolveGitProvider(extension?.gitProvider, extension?.github), [extension?.gitProvider, extension?.github]);
 
   if (extensionLoading) {
@@ -169,15 +212,22 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
   }
 
   const ProviderIcon = getProviderIcon(resolvedGitProvider);
-  const region = extension.language || extension.region;
   const summary = extension.shortDescription || extension.info || extension.overview;
   const installUrls = (extension.installUrls?.length ? extension.installUrls : [
     { label: 'Auto Install', url: extension.autoUrl, type: 'auto' },
     { label: 'Copy URL', url: extension.manualUrl, type: 'copy' },
   ]).filter(entry => entry.url?.trim());
 
+  // Put the default copy action on the left. Keep custom button ordering intact.
+  if (installUrls[0]?.type === 'auto' && installUrls[1]?.type === 'copy' &&
+      (!installUrls[0].label || installUrls[0].label === 'Auto Install') &&
+      (!installUrls[1].label || installUrls[1].label === 'Copy URL')) {
+    [installUrls[0], installUrls[1]] = [installUrls[1], installUrls[0]];
+  }
+  const primary = installUrls.find(entry => entry.type === 'auto') ?? installUrls[0];
+  const website = extension.website !== replacement?.github ? extension.website : undefined;
   const installActions = installUrls.length > 0 && (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2">
+    <div className="v5-install" data-count={installUrls.length}>
       {installUrls.map((entry, index) => {
         const auto = entry.type === 'auto';
         const label = entry.label || (auto ? 'Auto Install' : 'Copy URL');
@@ -186,13 +236,13 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
           <button
             key={index}
             type="button"
-            className={index === 0 ? 'v5-primary' : 'flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--chip-bg)] px-4 py-3 font-semibold text-[var(--text-primary)] hover:text-[var(--brand)]'}
+            className={entry === primary ? "v5-primary" : "v5-secondary"}
             onClick={() => auto
               ? window.open(entry.url, '_blank', 'noopener,noreferrer')
               : copyToClipboard(entry.url, `${label} copied to clipboard!`)}
           >
             <Icon className="h-4 w-4 shrink-0" />
-            {label}
+            <span>{label}</span>
           </button>
         );
       })}
@@ -229,7 +279,7 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
 
       <EntryNotice text={extension.moderatorNote} severity={extension.noteSeverity} sticky={extension.noticeSticky} entryKey={`extension:${extension.id}`} />
 
-      <section className="v5-hero">
+      <section className="v5-hero v5-extension">
         {extension.logoUrl && !logoError ? (
           <img
             className="v5-logo"
@@ -247,27 +297,29 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
         <h1>{extension.name}</h1>
         <RepositoryStatus status={extension.devStatus} />
         {extension.author && <div className="v5-credits"><span>by {extension.author}</span></div>}
-        {summary && <p className="v5-summary"><span className={extension.shortDescription?.trim() ? undefined : "line-clamp-3"}>{summary}</span></p>}
-        <ListingBadges tags={extension.types} platforms={extension.platforms}>
-          {region && <FlagDisplay region={region} size="medium" />}
-        </ListingBadges>
-        {installActions}
-        {extension.lastUpdated && (
-          <div className="v5-credits">
-            <Clock className="h-4 w-4" />
-            <span>Updated {formatDate(extension.lastUpdated)}</span>
+        {summary && !replacement && !checkingReplacement && <p className="v5-summary"><span className={extension.shortDescription?.trim() ? undefined : "line-clamp-3"}>{summary}</span></p>}
+        <ListingBadges tags={extension.types} platforms={extension.platforms} />
+        {!replacement && !checkingReplacement && <ExtensionMeta extension={extension} />}
+        {checkingReplacement ? <Skeleton className="h-20 w-full max-w-md rounded-xl" /> : replacement ? (
+          <div className="v5-migration">
+            <Link to={"/extensions/" + encodeURIComponent(replacement.slug || replacement.id)}>
+              {replacement.logoUrl && <img src={replacement.logoUrl} width={44} height={44} alt="" />}
+              <span><small>Recommended replacement</small><strong>{replacement.name}</strong></span>
+              <ArrowRight size={20} aria-hidden />
+            </Link>
+            {installActions && <details><summary>Legacy install options</summary>{installActions}</details>}
           </div>
-        )}
-        {(extension.github || extension.website || !!extension.socialUrls?.length) && (
+        ) : installActions}
+        {(extension.github || website || !!extension.socialUrls?.length) && (
           <div className="v5-links">
             {extension.github && (
               <a href={extension.github} target="_blank" rel="noopener noreferrer">
                 <ProviderIcon className="h-4 w-4" />
-                {resolvedGitProvider === 'Other' ? 'Repository' : resolvedGitProvider}
+                {replacement ? 'Original repository' : resolvedGitProvider === 'Other' ? 'Repository' : resolvedGitProvider}
               </a>
             )}
-            {extension.website && (
-              <a href={extension.website} target="_blank" rel="noopener noreferrer">
+            {website && (
+              <a href={website} target="_blank" rel="noopener noreferrer">
                 <Globe className="h-4 w-4" />
                 Website
               </a>
@@ -286,7 +338,7 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
       </section>
 
       <CommunityRating type="extension" id={extension.id} />
-      <ListingAbout name={extension.name} description={extension.overview} highlights={extension.highlights}
+      <ListingAbout name={extension.name} description={extension.overview || (replacement ? summary : undefined)} highlights={extension.highlights}
         tags={extension.keywords} platforms={extension.platforms} types={extension.types} status={extension.devStatus} />
 
       {/* Supported Apps Section */}
@@ -349,47 +401,48 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
 
       {/* Tutorials & Guides Section */}
       <ListingTutorials tutorials={extension.tutorials} />
-      {/* Support Information */}
-      <div className="mb-6 sm:mb-8">
-        <h2
-          className="text-[var(--text-primary)] font-['Poppins',sans-serif] mb-4"
-          style={{ fontSize: '24px', fontWeight: 600 }}
-        >
-          Support Information
-        </h2>
-        <div className="bg-[var(--bg-surface)] border border-[var(--divider)] rounded-2xl p-6" style={{ boxShadow: '0 6px 20px 0 rgba(0,0,0,0.08)' }}>
-          <div className="space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="w-6 h-6 rounded-full bg-[var(--chip-bg)] flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-xs">📦</span>
-              </div>
-              <div>
-                <div className="text-[var(--text-primary)] font-['Inter',sans-serif] mb-1" style={{ fontWeight: 600, fontSize: '14px' }}>
-                  Installation Method
+      {!discontinued && (
+        <div className="mb-6 sm:mb-8">
+          <h2
+            className="text-[var(--text-primary)] font-['Poppins',sans-serif] mb-4"
+            style={{ fontSize: '24px', fontWeight: 600 }}
+          >
+            Support Information
+          </h2>
+          <div className="bg-[var(--bg-surface)] border border-[var(--divider)] rounded-2xl p-6" style={{ boxShadow: '0 6px 20px 0 rgba(0,0,0,0.08)' }}>
+            <div className="space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 rounded-full bg-[var(--chip-bg)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <span className="text-xs">📦</span>
                 </div>
-                <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] text-sm">
-                  {installUrls.length === 0 && 'Check the project links for installation instructions.'}
-                  {installUrls.some(entry => entry.type === 'auto') && 'Open the install link in a compatible app. '}
-                  {installUrls.some(entry => entry.type !== 'auto') && 'Copy the repository URL and add it in your app.'}
-                </p>
+                <div>
+                  <div className="text-[var(--text-primary)] font-['Inter',sans-serif] mb-1" style={{ fontWeight: 600, fontSize: '14px' }}>
+                    Installation Method
+                  </div>
+                  <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] text-sm">
+                    {installUrls.length === 0 && 'Check the project links for installation instructions.'}
+                    {installUrls.some(entry => entry.type === 'auto') && 'Open the install link in a compatible app. '}
+                    {installUrls.some(entry => entry.type !== 'auto') && 'Copy the repository URL and add it in your app.'}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="w-6 h-6 rounded-full bg-[var(--chip-bg)] flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-xs">🔄</span>
-              </div>
-              <div>
-                <div className="text-[var(--text-primary)] font-['Inter',sans-serif] mb-1" style={{ fontWeight: 600, fontSize: '14px' }}>
-                  Updates
-                </div >
-                <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] text-sm">
-                  Check your app’s extension settings for updates.
-                </p>
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 rounded-full bg-[var(--chip-bg)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <span className="text-xs">🔄</span>
+                </div>
+                <div>
+                  <div className="text-[var(--text-primary)] font-['Inter',sans-serif] mb-1" style={{ fontWeight: 600, fontSize: '14px' }}>
+                    Updates
+                  </div >
+                  <p className="text-[var(--text-secondary)] font-['Inter',sans-serif] text-sm">
+                    Check your app’s extension settings for updates.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </motion.div>
   );
 }

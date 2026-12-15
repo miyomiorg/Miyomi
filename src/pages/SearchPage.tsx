@@ -65,7 +65,7 @@ export function SearchPage({ onNavigate }: SearchPageProps) {
     return () => clearTimeout(handler);
   }, [localQuery, setSearchParams, searchParams]);
 
-  const results = useGlobalSearch(localQuery);
+  const results = useGlobalSearch(localQuery, { includeRatings: true });
 
   const filteredResults = useMemo(() => {
     if (activeFilter === 'all') return results;

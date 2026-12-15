@@ -8,6 +8,7 @@
  */
 import { http } from './http';
 import type { Tables } from '@/types/db';
+import type { ExtensionUpdate } from '@/utils/extensionTracking';
 import type { SupporterLeaderboardPage } from '@/types/donations';
 import type {
   AnalyticsData,
@@ -43,7 +44,7 @@ export const appsApi = {
 
 export const extensionsApi = {
   list: () => http.get<Tables<'extensions'>[]>('/extensions'),
-  get: (idOrSlug: string) => http.get<Tables<'extensions'>>(`/extensions/${encodeURIComponent(idOrSlug)}`),
+  get: (idOrSlug: string) => http.get<Tables<'extensions'> & { verified_update?: ExtensionUpdate | null }>(`/extensions/${encodeURIComponent(idOrSlug)}`),
   compatible: (idOrSlug: string) =>
     http.get<string[]>(`/extensions/${encodeURIComponent(idOrSlug)}/compatible`),
 };

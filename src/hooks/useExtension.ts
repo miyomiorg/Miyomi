@@ -3,7 +3,7 @@ import { extensionsApi } from '@/services/api';
 import { ApiError } from '@/services/api/http';
 import type { ExtensionData } from '../types/data';
 
-export function useExtension(extensionId: string): { extension: ExtensionData | null; loading: boolean } {
+export function useExtension(extensionId?: string): { extension: ExtensionData | null; loading: boolean } {
   const fetchExtension = async (): Promise<ExtensionData | null> => {
     if (!extensionId) return null;
 
@@ -18,6 +18,8 @@ export function useExtension(extensionId: string): { extension: ExtensionData | 
     const meta = data.metadata as any;
     return {
       id: data.id,
+      replacementId: typeof meta?.replacement_id === 'string' && /^[\w-]{1,64}$/.test(meta.replacement_id)
+        ? meta.replacement_id : undefined,
       highlights: data.metadata?.highlights,
       author: data.author || undefined,
       platforms: data.platforms || [],
@@ -31,13 +33,14 @@ export function useExtension(extensionId: string): { extension: ExtensionData | 
       shortDescription: data.short_description,
       logoUrl: data.icon_url,
       types: data.types || (data.tags ?? []).filter(tag => /^(manga|anime|light novel|multi)$/i.test(tag)),
-      region: data.region || 'Global',
+      region: data.region || undefined,
       language: data.language || '',
       accentColor: data.accent_color || data.icon_color,
       autoUrl: data.auto_url || '',
       manualUrl: data.manual_url || '',
       supportedApps: (data.compatible_with || []).map((app: string) => app.toLowerCase()),
       lastUpdated: data.last_updated || '',
+      verifiedUpdate: data.verified_update ?? undefined,
       overview: data.description || undefined,
       github: data.repo_url,
       gitProvider: meta?.git_provider || undefined,
@@ -66,7 +69,7 @@ export function useExtension(extensionId: string): { extension: ExtensionData | 
   const { data: extension, loading } = useDataCache<ExtensionData | null>(
     `extension_details_${extensionId}`,
     fetchExtension,
-    { ttl: 60_000, refreshOnExpiry: true },
+    { ttl: 60_000, refreshOnExpiry: true, enabled: !!extensionId },
   );
 
   return { extension, loading };

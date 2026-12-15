@@ -1,9 +1,13 @@
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from './http.ts';
 
+const scoresPath = '/api/ratings/extensions';
+const cacheVersion = 'v10';
+
 // Explicit allow-list: never cache admin, fingerprint-specific likes or
 // writes. Unknown routes opt out.
 function policy(path: string): { ttl: number; query: string[] } | null {
+  if (path === scoresPath) return { ttl: 15, query: [] };
   if (path === '/api/likes/counts') return { ttl: 60, query: [] };
   if (/^\/api\/(apps|extensions)(\/[^/]+(\/compatible)?)?$/.test(path)) return { ttl: 60, query: [] };
   if (/^\/api\/guides(\/[^/]+)?$/.test(path)) return { ttl: 60, query: ['category'] };
@@ -49,11 +53,11 @@ type Snapshot = { body: string; headers: [string, string][]; status: number };
 type Flight = { generation: number; task: Promise<Snapshot | null> };
 // Only in-flight work lives in memory; response storage remains the existing Cache API.
 // These maps coordinate one isolate, not all Cloudflare locations/isolates.
-const scopes = new WeakMap<object, { generation: number; flights: Map<string, Flight>; keys: Map<string, number> }>();
+const scopes = new WeakMap<object, { generation: number; scoresGeneration: number; flights: Map<string, Flight>; keys: Map<string, number> }>();
 function scopeFor(db: object) {
   let scope = scopes.get(db);
   if (!scope) {
-    scope = { generation: 0, flights: new Map(), keys: new Map() };
+    scope = { generation: 0, scoresGeneration: 0, flights: new Map(), keys: new Map() };
     scopes.set(db, scope);
   }
   return scope;
@@ -74,6 +78,19 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
       await Promise.all(keys.map(url => cache.delete(new Request(url)).catch(() => false)));
     }
     c.header('Cache-Control', 'private, no-store');
+    return;
+  }
+  // A changed vote only invalidates the public aggregate. Personal ratings stay private.
+  if (c.req.method === 'POST' && c.req.path.startsWith('/api/ratings/extension/')) {
+    await next();
+    c.header('Cache-Control', 'private, no-store');
+    if (c.res.ok) {
+      const url = new URL(scoresPath, c.req.url);
+      url.searchParams.set('__public_cache', cacheVersion);
+      scope.scoresGeneration++;
+      scope.keys.delete(url.href);
+      await cache.delete(new Request(url)).catch(() => false);
+    }
     return;
   }
   const config = policy(c.req.path);
@@ -98,9 +115,10 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
     if (value !== null) url.searchParams.set(name, value);
   }
   // Version the cache namespace when response contracts change.
-  url.searchParams.set('__public_cache', 'v9');
+  url.searchParams.set('__public_cache', cacheVersion);
   const key = new Request(url.toString());
-  const generation = scope.generation;
+  const currentGeneration = () => scope.generation + (c.req.path === scoresPath ? scope.scoresGeneration : 0);
+  const generation = currentGeneration();
   // Expired-key sweep only when the map grows (not a full walk per request).
   if (scope.keys.size >= 1024) {
     const now = Date.now();
@@ -111,7 +129,7 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
   const ifNoneMatch = c.req.header('if-none-match');
   try {
     const hit = await cache.match(key);
-    if (hit && generation === scope.generation) {
+    if (hit && generation === currentGeneration()) {
       const unchanged = notModified(ifNoneMatch, hit.headers.get('ETag'));
       if (unchanged) {
         c.res = unchanged;
@@ -128,9 +146,9 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
 
   const existing = scope.flights.get(key.url);
-  if (existing && existing.generation === scope.generation) {
+  if (existing && existing.generation === currentGeneration()) {
     const shared = await existing.task;
-    if (shared && existing.generation === scope.generation) {
+    if (shared && existing.generation === currentGeneration()) {
       c.res = new Response(shared.body, { status: shared.status, headers: shared.headers });
       c.header('Cache-Control', 'public, max-age=0, must-revalidate');
       c.header('X-Cache', 'COALESCED');
@@ -143,7 +161,7 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
 
   let finish!: (snapshot: Snapshot | null) => void;
-  const flight: Flight = { generation: scope.generation, task: new Promise(resolve => { finish = resolve; }) };
+  const flight: Flight = { generation, task: new Promise(resolve => { finish = resolve; }) };
   scope.flights.set(key.url, flight);
   try {
     await next();
@@ -161,11 +179,11 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
     headers.delete('Vary');
     if (etag) headers.set('ETag', etag);
     const snapshot: Snapshot = { body, headers: [...headers.entries()], status };
-    if (flight.generation !== scope.generation) return;
+    if (flight.generation !== currentGeneration()) return;
     try {
       await cache.put(key, new Response(snapshot.body, { status, headers }));
       // A write may have completed while cache.put was pending.
-      if (flight.generation !== scope.generation) { await cache.delete(key); return; }
+      if (flight.generation !== currentGeneration()) { await cache.delete(key); return; }
     } catch (error) { console.error('[cache] write failed:', error); }
     if (etag) {
       const unchanged = notModified(ifNoneMatch, etag);

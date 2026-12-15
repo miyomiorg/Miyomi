@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { ApiError } from '@/services/api/http';
-import { ChevronDown, Star } from 'lucide-react';
+import { CircleHelp, Star } from 'lucide-react';
 import { ratingsApi, type Rating, type RatingTarget } from '@/services/api/ratings';
 import './CommunityRating.css';
 
@@ -18,21 +18,23 @@ function Summary({ counts }: Pick<Rating, 'counts'>) {
       {total >= 10 && <strong data-tone={verdict}>{labels[verdict]}</strong>}
     </div>
     {total === 0 ? <p className="cr-empty">No ratings yet</p> : (
-      <details>
-        <summary>
+      <div className="cr-summary">
+        <div className="cr-average">
           <b><Star size={17} fill="currentColor" aria-hidden />{(points / total).toFixed(1)} / 5</b>
           {total.toLocaleString()} {total === 1 ? 'rating' : 'ratings'}
-          <ChevronDown aria-hidden size={18} />
-        </summary>
+          <details>
+            <summary aria-label="How ratings are grouped" title="How ratings are grouped"><CircleHelp size={17} aria-hidden /></summary>
+            <p>4–5 stars count as positive, 3 as mixed and 1–2 as negative.
+              {' '}After 10 ratings, 70% must agree for a positive or negative label. Otherwise it’s mixed.</p>
+          </details>
+        </div>
         <div className="cr-bar" aria-hidden>
           {groups.map((n, i) => n > 0 && <span key={i} data-tone={i} style={{ flex: n }} />)}
         </div>
-        <div className="cr-line">
-          {groups.map((n, i) => <span key={i} data-tone={i}>{labels[i]} {n.toLocaleString()}</span>)}
+        <div className="cr-breakdown">
+          {groups.map((n, i) => <span key={i} data-tone={i}>{labels[i]} <strong>{n.toLocaleString()}</strong></span>)}
         </div>
-        <p>4–5 stars count as positive, 3 as mixed and 1–2 as negative.
-          {' '}After 10 ratings, 70% must agree for a positive or negative label. Otherwise it’s mixed.</p>
-      </details>
+      </div>
     )}
   </>;
 }
@@ -67,6 +69,7 @@ function RatingPanel({ type, id }: RatingTarget) {
   );
 
   const score = pending ?? rating.mine;
+  const undoScore = previous ?? 0;
   async function save(next: number, undo = false) {
     if (pending !== null) return;
     setPending(next);
@@ -75,7 +78,7 @@ function RatingPanel({ type, id }: RatingTarget) {
       const result = await ratingsApi.set({ type, id }, next);
       setPrevious(undo ? null : rating.mine);
       setRating(result);
-      setMessage(undo ? 'Rating restored' : 'Rating saved');
+      setMessage(!next ? 'Rating removed' : undo ? 'Rating restored' : 'Rating saved');
     } catch (error) {
       setMessage(error instanceof ApiError && [401, 429].includes(error.status)
         ? error.message : 'Couldn’t save your rating. Try again.');
@@ -88,7 +91,14 @@ function RatingPanel({ type, id }: RatingTarget) {
     <section className="community-rating">
       <Summary counts={rating.counts} />
       <div className="cr-line">
-        <span>{score ? `You · ${score}/5` : 'Rate it'}</span>
+        <div className="cr-personal">
+          <span>{score ? `You · ${score}/5` : 'Rate it'}</span>
+          {rating.mine > 0 && (
+            <button type="button" disabled={pending !== null}
+              aria-label={undoScore ? "Undo change and restore " + undoScore + " out of 5" : "Undo rating"}
+              onClick={() => save(undoScore, true)}>Undo</button>
+          )}
+        </div>
         <div className="cr-stars" role="radiogroup" aria-label="Your rating" aria-busy={pending !== null}>
           {[1, 2, 3, 4, 5].map(n => (
             <label key={n}>
@@ -100,11 +110,7 @@ function RatingPanel({ type, id }: RatingTarget) {
           ))}
         </div>
       </div>
-      <div role="status" className="cr-line">
-        {message}
-        {previous !== null && <button type="button" disabled={pending !== null}
-          onClick={() => save(previous, true)}>Undo</button>}
-      </div>
+      <div role="status" className="cr-feedback">{message}</div>
     </section>
   );
 }

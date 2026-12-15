@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../worker/index.ts';
+import { createDb } from '../worker/lib/db.ts';
+import { verifiedUpdate } from '../worker/lib/extension-updates.ts';
 import type { Bindings } from '../worker/env';
 
 // Run the registered default handler against an isolated SQLite database.
 // The D1 shim executes the real Drizzle SQL; no migrated local data is touched.
 const sqlite = new DatabaseSync(':memory:');
 try {
-  sqlite.exec(readFileSync(new URL('../worker/db/drizzle/0000_supabase_schema.sql', import.meta.url), 'utf8'));
+  const migrations = new URL('../worker/db/drizzle/', import.meta.url);
+  for (const name of readdirSync(migrations).filter(f => f.endsWith('.sql')).sort()) {
+    sqlite.exec(readFileSync(new URL(name, migrations), 'utf8'));
+  }
   const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
   for (const [id, hours] of [['expired', 49], ['recent', 47]] as const) {
     sqlite.prepare('INSERT INTO rate_limits (id, ip_address, endpoint, created_at) VALUES (?, ?, ?, ?)')
@@ -30,7 +35,10 @@ try {
       prepare(sql: string) {
         return {
           bind(...params: Array<string | number | null>) {
-            return { run: async () => ({ success: true, meta: sqlite.prepare(sql).run(...params) }) };
+            return {
+              run: async () => ({ success: true, meta: sqlite.prepare(sql).run(...params) }),
+              raw: async () => sqlite.prepare(sql).all(...params).map(row => Object.values(row)),
+            };
           },
         };
       },
@@ -44,6 +52,59 @@ try {
     assert.deepEqual(ids(table), ['old-approved', 'old-pending', 'recent-rejected']);
   }
   console.log('PASS: default scheduled handler expires only old rate limits and old rejected records');
+
+  const insert = sqlite.prepare('INSERT INTO extensions (id, name, status, metadata, repo_url, manual_url) VALUES (?, ?, ?, ?, ?, ?)');
+  const feed = 'https://raw.githubusercontent.com/test/catalogue/repo/index.min.json';
+  for (const id of ['one', 'two']) insert.run(id, id, 'approved', null, 'https://github.com/test/source', feed);
+  insert.run('plugin', 'Plugin', 'approved', null, 'https://github.com/test/plugin', null);
+  insert.run('pending', 'Draft', 'pending', null, 'https://github.com/test/hidden', null);
+  insert.run('legacy', 'Old', 'approved', '{"dev_status":"discontinued"}', 'https://github.com/test/old', null);
+  insert.run('manual', 'Manual', 'approved', '{"update_mode":"manual"}', 'https://github.com/test/manual', feed);
+  const originalFetch = globalThis.fetch;
+  const cron = () => worker.scheduled({ cron: '7,37 * * * *' } as ScheduledEvent, env);
+  const date = '2025-03-10T01:20:00Z';
+  const query = '/commits?sha=repo&path=index.min.json&per_page=1';
+  const commit = 'https://github.com/test/catalogue/commit/' + 'a'.repeat(40);
+  const tag = 'https://github.com/test/plugin/releases/tag/v1';
+  const history = () => sqlite.prepare('SELECT published_at, reference FROM extension_updates ORDER BY reference').all()
+    .map(row => [row.published_at, row.reference]);
+  try {
+    const visited: string[] = [];
+    globalThis.fetch = async input => {
+      const url = String(input);
+      visited.push(url);
+      if (url === 'https://api.github.com/repos/test/catalogue' + query)
+        return Response.redirect('https://api.github.com/repositories/123/commits', 301);
+      if (url === 'https://api.github.com/repositories/123' + query)
+        return Response.json([{ commit: { committer: { date } }, html_url: commit }]);
+      return Response.json({ published_at: date, html_url: tag });
+    };
+    await cron();
+    await cron();
+    assert.deepEqual(visited.sort(), [
+      'https://api.github.com/repos/test/catalogue' + query,
+      'https://api.github.com/repos/test/plugin/releases/latest',
+      'https://api.github.com/repositories/123' + query,
+    ].sort());
+    assert.deepEqual(history(), [[date, commit], [date, tag]]);
+    sqlite.exec('UPDATE extension_updates SET attempted_at=attempted_at-1860000, checked_at=checked_at-1860000');
+    let requests = 0;
+    globalThis.fetch = async () => { requests++; return new Response(null, { status: 429 }); };
+    await cron();
+    assert.equal(requests, 1);
+    assert.deepEqual(history(), [[date, commit], [date, tag]]);
+    const db = createDb(env.DB);
+    const row = { manualUrl: feed, metadata: null, repoUrl: null, autoUrl: null };
+    assert.equal((await verifiedUpdate(db, row))?.url, commit);
+    assert.equal(await verifiedUpdate(db, { ...row, manualUrl: feed.replace('index.min.json', 'index.pb') }), null);
+    assert.equal(await verifiedUpdate(db, { ...row, metadata: { update_mode: 'manual' } }), null);
+    sqlite.exec('UPDATE extension_updates SET checked_at=checked_at-691200000');
+    assert.equal(await verifiedUpdate(db, row), null);
+    assert.deepEqual(ids('rate_limits'), ['recent']);
+    console.log('PASS: scheduled catalogue path, transfer, release, deduplication, visibility, quota and retention');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 } finally {
   sqlite.close();
 }

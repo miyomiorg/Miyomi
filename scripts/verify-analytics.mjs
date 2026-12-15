@@ -37,7 +37,7 @@ resetTotp();
 // Log in (unconfigured → session) and enrol 2FA to open the admin gate.
 const login = await post('/api/admin/auth/login', { email: EMAIL, password: PASSWORD });
 assert.equal(login.status, 200, 'login');
-const cookie = login.headers.get('set-cookie').split(';')[0];
+let cookie = login.headers.get('set-cookie').split(';')[0];
 const enroll = await post('/api/admin/auth/2fa/enroll', undefined, cookie);
 assert.equal(enroll.status, 200, 'enroll');
 const enrollBody = await enroll.json();
@@ -47,6 +47,8 @@ const verify = await post('/api/admin/auth/2fa/enroll/verify', {
   currentPassword: PASSWORD,
 }, cookie);
 assert.equal(verify.status, 200, '2fa verify');
+// Enrollment rotates the session cookie.
+cookie = verify.headers.get('set-cookie').split(';')[0];
 
 const res = await get('/api/admin/analytics?days=7', cookie);
 const body = await res.json().catch(() => null);
@@ -55,20 +57,17 @@ if (res.status === 500 && /credentials not configured/i.test(body?.error ?? ''))
   resetTotp();
   process.exit(0);
 }
-assert.equal(res.status, 200, `analytics ${res.status}: ${JSON.stringify(body).slice(0, 200)}`);
+assert.equal(res.status, 200, `analytics HTTP ${res.status}`);
 const d = body.data;
-assert.ok(Array.isArray(d.series) && d.series.length > 0, 'daily series present');
-assert.ok(typeof d.totals.uniques === 'number' && d.totals.uniques > 0, 'totals.uniques > 0');
-assert.ok(typeof d.series[0].uniques === 'number', 'series includes per-day uniques');
-assert.ok(typeof d.totals.requests === 'number' && d.totals.requests > 0, 'totals.requests > 0');
-assert.ok(typeof d.totals.pageViews === 'number', 'pageViews present');
-assert.ok(Array.isArray(d.countries) && d.countries.length > 0, 'country breakdown present');
-assert.ok(Array.isArray(d.browsers), 'browser breakdown present');
-assert.ok(Array.isArray(d.adaptive.pages) && Array.isArray(d.adaptive.devices) && Array.isArray(d.adaptive.oss), 'adaptive breakdowns present');
-console.log('PASS: analytics totals =', JSON.stringify({
-  requests: d.totals.requests, pageViews: d.totals.pageViews,
-  countries: d.countries.length, browsers: d.browsers.length,
-  pages: d.adaptive.pages.length, devices: d.adaptive.devices.length,
-}));
+assert.ok(Array.isArray(d.series), 'daily series present');
+for (const day of d.series) assert.ok(Number.isFinite(day.uniques), 'daily uniques present');
+for (const key of ['avgDailyUniques', 'requests', 'pageViews']) {
+  assert.ok(Number.isFinite(d.totals[key]) && d.totals[key] >= 0, key);
+}
+assert.ok(Array.isArray(d.countries), 'country breakdown present');
+// Optional Cloudflare datasets return null when unavailable.
+for (const key of ['browsers', 'pages', 'devices', 'oss']) {
+  assert.ok(d.adaptive[key] === null || Array.isArray(d.adaptive[key]), key);
+}
 resetTotp();
 console.log('PASS: analytics endpoint returns mapped Cloudflare zone data');

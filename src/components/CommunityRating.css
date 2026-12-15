@@ -26,7 +26,7 @@
 }
 
 .community-rating .cr-line,
-.community-rating summary {
+.community-rating .cr-average {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -38,20 +38,14 @@
 .community-rating [data-tone="1"] { color: var(--cr-mixed); }
 .community-rating [data-tone="2"] { color: var(--cr-negative); }
 
-.community-rating .cr-line [data-tone] {
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  font-size: 12px;
-  border-radius: 5px;
-  padding: 3px 5px;
-}
-
 .community-rating .cr-line strong[data-tone] {
+  background: color-mix(in srgb, currentColor 9%, transparent);
   font-size: 13px;
   padding: 4px 11px;
   border-radius: 18px;
 }
 
-.community-rating details,
+.community-rating .cr-summary,
 .community-rating .cr-empty {
   border-bottom: 1px solid var(--divider);
   margin-bottom: 4px;
@@ -59,18 +53,25 @@
 }
 
 .community-rating p { padding: 8px 0; }
-.community-rating summary {
-  cursor: pointer;
-  min-height: 44px;
-  list-style: none;
+.community-rating .cr-average {
   justify-content: flex-start;
-  gap: 12px;
+  column-gap: 10px;
 }
-
+.community-rating .cr-average details { margin-inline-start: auto; }
+.community-rating .cr-average details[open] { display: contents; }
+.community-rating summary {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  list-style: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin-inline: auto -9px;
+}
+.community-rating summary:focus-visible { outline: 2px solid var(--brand); }
+.community-rating details p { flex-basis: 100%; }
 .community-rating summary::-webkit-details-marker { display: none; }
-.community-rating summary > svg { margin-left: auto; }
-.community-rating details[open] summary > svg { transform: rotate(180deg); }
-.community-rating summary b {
+.community-rating .cr-average b {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -87,16 +88,40 @@
   height: 6px;
   border-radius: 5px;
   overflow: hidden;
-  margin: 10px 0;
+  margin: 3px 0 8px;
 }
 
 .community-rating .cr-bar span { background: currentColor; }
+.community-rating .cr-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 9px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.community-rating .cr-breakdown span { display: inline-flex; align-items: center; gap: 4px; }
+.community-rating .cr-breakdown span::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.community-rating .cr-breakdown strong { color: var(--text-primary); }
+.community-rating .cr-breakdown span { font-weight: 500; }
 .community-rating .cr-stars {
   display: flex;
-  flex: 1 0 220px;
+  flex: 1 0 min(100%, 200px);
   max-width: 225px;
   margin-left: auto;
 }
+
+.cr-personal { display: flex; align-items: center; gap: 6px; }
+.community-rating .cr-personal button { color: color-mix(in srgb, var(--brand) 65%, var(--text-primary)); }
+.cr-personal button:hover { text-decoration: underline; }
+.cr-feedback:not(:empty) { font-size: 12px; padding-bottom: 6px; }
 
 .community-rating label {
   display: grid;
