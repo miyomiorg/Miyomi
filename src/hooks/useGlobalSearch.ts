@@ -32,10 +32,10 @@ function matchingTags(tags: string[], query: string): string[] {
  * search does not download every directory on page load. When enabled, they
  * reuse the same localStorage cache as the directory pages.
  */
-export function useGlobalSearch(query: string): SearchResult[] {
+export function useGlobalSearch(query: string, { includeRatings = false } = {}): SearchResult[] {
   const searching = query.trim().length > 0;
   const { apps } = useAppMeta({ enabled: searching });
-  const { extensions } = useExtensions({ enabled: searching });
+  const { extensions } = useExtensions({ enabled: searching, includeRatings });
   const { categories } = useGuideCategories({ enabled: searching });
   const { posts } = useBlogPosts({ enabled: searching, requirePublished: true });
 

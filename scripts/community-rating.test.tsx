@@ -39,7 +39,19 @@ it.each([
   [[4, 3, 1, 1, 1], 'Negative'],
 ] as const)('labels %j only after ten votes', async (counts, label) => {
   await render([...counts]);
-  expect(el.querySelector('strong')?.textContent).toBe(label);
+  expect(el.querySelector('.cr-line strong')?.textContent).toBe(label);
+  const groups = el.querySelectorAll('.cr-breakdown span');
+  expect(Array.from(groups, group => group.textContent)).toEqual([
+    'Positive ' + (counts[3] + counts[4]), 'Mixed ' + counts[2], 'Negative ' + (counts[0] + counts[1]),
+  ]);
+  expect(groups[0].closest('details')).toBeNull();
+});
+
+it('shows no verdict or empty distribution before the first vote', async () => {
+  await render([0, 0, 0, 0, 0]);
+  expect(el.textContent).toContain('No ratings yet');
+  expect(el.querySelector('.cr-breakdown')).toBeNull();
+  expect(el.querySelectorAll('input')).toHaveLength(5);
 });
 
 it('restores the previous score on undo and after a failed save', async () => {
@@ -49,9 +61,11 @@ it('restores the previous score on undo and after a failed save', async () => {
     .mockRejectedValueOnce(new Error('Offline'));
   await render([0, 1, 0, 0, 0], 2);
   await act(async () => el.querySelectorAll('input')[4].click());
-  expect(el.querySelector('summary')?.textContent).toContain('5.0 / 5');
+  expect(el.querySelector('.cr-average')?.textContent).toContain('5.0 / 5');
+  expect(el.querySelector('.cr-breakdown')?.textContent).toContain('Positive 1');
   await act(async () => el.querySelector('button')!.click());
   expect(saved).toHaveBeenLastCalledWith(target, 2);
+  expect(el.querySelector('.cr-breakdown')?.textContent).toContain('Negative 1');
   await act(async () => el.querySelectorAll('input')[3].click());
   expect(el.querySelector('[role=status]')?.textContent).toContain('Try again');
   expect(el.querySelectorAll('input')[1].checked).toBe(true);

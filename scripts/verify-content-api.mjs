@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
-import ts from 'typescript';
+import { createServer } from 'vite';
+import { totpCode } from '../worker/lib/totp.ts';
+import { contentPayload } from '../src/services/api/contentPayload.ts';
 
 // Exercise the real frontend adapter against local Worker/D1, with disposable rows.
 const base = process.env.WORKER_URL || 'http://127.0.0.1:8787';
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname), 'Use a local Worker');
-async function loadTs(path) {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8');
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-  });
-  return import(`data:text/javascript;base64,${Buffer.from(`${outputText}\n//# sourceURL=${path}`).toString('base64')}`);
-}
-const { http } = await loadTs('../src/services/api/http.ts');
-const { contentPayload } = await loadTs('../src/services/api/contentPayload.ts');
-const { totpCode } = await loadTs('../worker/lib/totp.ts');
+// Resolve the same alias and nested imports as the browser client.
+const vite = await createServer({
+  configFile: false,
+  resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+});
+const { http } = await vite.ssrLoadModule('/src/services/api/http.ts').finally(() => vite.close());
 const nativeFetch = globalThis.fetch;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'MiomiLocal123!';
 const login = await nativeFetch(`${base}/api/admin/auth/login`, {
@@ -23,7 +23,7 @@ const login = await nativeFetch(`${base}/api/admin/auth/login`, {
   body: JSON.stringify({ email: process.env.ADMIN_EMAIL || 'admin@miyomi.local', password: ADMIN_PASSWORD }),
 });
 assert.equal(login.status, 200, 'Local admin login (2FA circuit is covered by verify-2fa)');
-const cookie = login.headers.get('set-cookie').split(';')[0];
+let cookie = login.headers.get('set-cookie').split(';')[0];
 
 // The admin section gate requires an enrolled authenticator — enrol now.
 const enroll = await nativeFetch(`${base}/api/admin/auth/2fa/enroll`, {
@@ -40,6 +40,8 @@ const verify2fa = await nativeFetch(`${base}/api/admin/auth/2fa/enroll/verify`, 
   }),
 });
 assert.equal(verify2fa.status, 200, '2FA enrolment verify');
+// Enrollment rotates the session cookie.
+cookie = verify2fa.headers.get('set-cookie').split(';')[0];
 globalThis.fetch = (url, init = {}) => nativeFetch(new URL(url, base), {
   ...init, headers: { ...init.headers, cookie },
 });
@@ -64,6 +66,57 @@ try {
     assert.equal(row.slug, `updated-${kind}-${suffix}`);
     const page = await http.get(`${root}?search=${encodeURIComponent(name)}&limit=1`);
     assert.equal(page.items[0].short_description, 'Updated', 'Paginated rows adapted');
+    if (kind === 'extensions') {
+      const target = await http.post(root, { name: 'Replacement ' + suffix, slug: 'replacement-' + suffix, status: 'approved' });
+      cleanup.push(root + '/' + target.id);
+      const metadata = { ...row.metadata, dev_status: 'discontinued', replacement_id: target.id };
+      await http.put(root + '/' + id, { status: 'approved', metadata });
+      const listing = await http.get('/extensions/' + id);
+      assert.equal(listing.metadata.replacement_id, target.id);
+      assert.equal(listing.metadata.install_urls[0].type, 'copy');
+      assert.equal((await http.get('/extensions/' + target.id)).id, target.id);
+      delete metadata.replacement_id;
+      await http.put(root + '/' + id, { metadata });
+      assert.equal((await http.get('/extensions/' + id)).metadata.replacement_id, undefined);
+      console.log('PASS: set and clear a replacement without losing install links');
+      metadata.dev_status = 'active';
+      metadata.update_mode = 'catalogue';
+      metadata.catalogue_url = 'https://github.com/test/catalogue/blob/repo/index.pb';
+      await http.put(root + '/' + id, { metadata });
+      const watched = await http.get('/extensions/' + id);
+      assert.equal(watched.metadata.catalogue_url, 'https://raw.githubusercontent.com/test/catalogue/repo/index.pb');
+      assert.equal(watched.verified_update, null);
+      metadata.update_mode = 'manual';
+      await http.put(root + '/' + id, { metadata, lastUpdated: '2025-11-15' });
+      const manual = await http.get('/extensions/' + id);
+      assert.equal(manual.metadata.catalogue_url, undefined);
+      assert.equal(manual.last_updated, '2025-11-15');
+      assert.equal(manual.verified_update, null);
+      console.log('PASS: catalogue and manual tracking settings round-trip');
+
+      // Use an anonymous local voter for the disposable target, separate from admin.
+      const ratingUrl = base + '/api/ratings/extension/' + target.id;
+      const read = await nativeFetch(ratingUrl);
+      assert.equal(read.status, 200);
+      const voter = read.headers.get('set-cookie').split(';')[0];
+      const summary = async () => {
+        const result = await nativeFetch(base + '/api/ratings/extensions');
+        assert.equal(result.status, 200);
+        return (await result.json()).data.find(item => item.id === target.id);
+      };
+      assert.equal(await summary(), undefined);
+      for (const score of [5, 3, 0]) {
+        const saved = await nativeFetch(ratingUrl, {
+          method: 'POST', headers: { cookie: voter, origin: new URL(base).origin, 'content-type': 'application/json' },
+          body: JSON.stringify({ score }),
+        });
+        assert.equal(saved.status, 200);
+        const reload = await nativeFetch(ratingUrl, { headers: { cookie: voter } });
+        assert.equal((await reload.json()).data.mine, score);
+        assert.deepEqual(await summary(), score ? { id: target.id, average: score, count: 1 } : undefined);
+      }
+      console.log('PASS: anonymous vote, edit, reload, Undo, and fresh directory scores');
+    }
     console.log(`PASS: ${kind} create, edit, metadata preservation, pagination`);
   }
   for (const kind of ['guides', 'blog']) {

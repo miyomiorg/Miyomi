@@ -16,9 +16,9 @@ name = "miyomi"
 main = "worker/index.ts"
 compatibility_date = "2025-09-01"
 
-# Scheduled maintenance (rate-limit windows + stale rejected records)
+# Scheduled maintenance every 12 hours and upstream checks every 30 minutes
 [triggers]
-crons = [ "0 */12 * * *" ]
+crons = [ "0 */12 * * *", "7,37 * * * *" ]
 
 # ── Static assets ──────────────────────────────────────────────────
 # Vite build output. Files (and, via SPA handling, unknown client routes)

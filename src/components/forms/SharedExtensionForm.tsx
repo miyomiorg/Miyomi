@@ -1,3 +1,5 @@
+import { useExtensions } from '@/hooks/useExtensions';
+import { updateMode, updateSource } from '@/utils/extensionTracking';
 import { TagPreview } from '@/components/ListingTags';
 import React, { useState, useEffect } from 'react';
 import { appsApi, guidesApi, groupsApi } from '@/services/api';
@@ -26,15 +28,24 @@ const TAG_OPTIONS = ['NSFW', 'SFW', 'Official', 'Fan Source'];
 const LANGUAGE_OPTIONS = ['all', 'en', 'es', 'fr', 'pt', 'pt-BR', 'ja', 'zh', 'ar', 'de', 'it', 'ru', 'tr', 'vi', 'id'];
 
 export function SharedExtensionForm({ 
-    form, setForm, errors, setErrors, isAdmin = true, isBasicMode = false, originalData 
+    form, setForm, errors, setErrors, isAdmin = true, isBasicMode = false, originalData, manageListing = false
 }: { 
-    form: any, setForm: any, errors: any, setErrors: any, isAdmin?: boolean, isBasicMode?: boolean, originalData?: any 
+    form: any, setForm: any, errors: any, setErrors: any, isAdmin?: boolean, isBasicMode?: boolean, originalData?: any,
+    manageListing?: boolean
 }) {
     const getDiff = (field: string) => {
         return getFieldDiff(field, originalData, form);
     };
     const [fetchingGithub, setFetchingGithub] = useState(false);
     const [extractingColor, setExtractingColor] = useState(false);
+    const showReplacement = isAdmin && manageListing && form.dev_status === 'discontinued';
+    const mode = updateMode(form.metadata?.update_mode);
+    const source = manageListing && updateSource({
+        mode, catalogue: form.metadata?.catalogue_url, repo: form.repo_url,
+        installs: (form.install_urls || []).map((item: InstallUrlEntry) => item.url),
+    });
+    const { extensions, loading: loadingExtensions } = useExtensions({ enabled: showReplacement, includeRatings: false });
+    const replacements = showReplacement ? extensions.filter(ext => ext.id !== form.id && (!ext.devStatus || ext.devStatus === 'active')) : [];
     const repoProvider = form.git_provider || 'github';
     const [manuallySelectedProvider, setManuallySelectedProvider] = useState(false);
     const [appOptions, setAppOptions] = useState<string[]>([]);
@@ -304,7 +315,7 @@ export function SharedExtensionForm({
                                 renderOption={(option: string) => (
                                     <React.Fragment key={option}>
                                         <FlagDisplay region={option === 'all' ? 'global' : option} size="small" />
-                                        <span>{option}</span>
+                                        <span>{option === 'all' ? 'Multilingual' : option}</span>
                                     </React.Fragment>
                                 )}
                             />
@@ -331,8 +342,55 @@ export function SharedExtensionForm({
                                     <option value="dead">Dead</option>
                                 </AdminSelect>
                             </AdminFormField>
-                            <AdminFormField label="Last Updated" diffValue={getDiff('last_updated_at')}>
-                                <AdminInput type="date" value={form.last_updated?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_updated: e.target.value }))} />
+                            {showReplacement && (
+                                <AdminFormField label="Recommended replacement (optional)">
+                                    <AdminSelect aria-label="Recommended replacement" value={form.metadata?.replacement_id || ""} disabled={loadingExtensions}
+                                        onChange={e => {
+                                            const replacement_id = e.target.value || undefined;
+                                            setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }));
+                                        }}>
+                                        <option value="">{loadingExtensions ? "Loading repositories…" : "No recommendation"}</option>
+                                        {form.metadata?.replacement_id && !replacements.some(ext => ext.id === form.metadata.replacement_id) && (
+                                            <option value={form.metadata.replacement_id} disabled>Previous selection unavailable</option>
+                                        )}
+                                        {replacements.map(ext => <option key={ext.id} value={ext.id}>{ext.name}</option>)}
+                                    </AdminSelect>
+                                    <p className="text-xs text-[var(--text-secondary)]">Visitors see a link to this extension. Older install options stay available below it.</p>
+                                </AdminFormField>
+                            )}
+                            {isAdmin && manageListing && (!form.dev_status || form.dev_status === 'active') && (
+                                <AdminFormField label="Update source" className="min-w-0">
+                                    <AdminSelect aria-label="Update source" value={mode} onChange={e => {
+                                        const update_mode = e.target.value;
+                                        setForm((f: any) => ({ ...f, metadata: { ...f.metadata, update_mode } }));
+                                    }}>
+                                        <option value="auto">Automatic</option>
+                                        <option value="catalogue">GitHub catalogue file</option>
+                                        <option value="release">Latest GitHub release</option>
+                                        <option value="activity">Source code activity</option>
+                                        <option value="manual">Manual date only</option>
+                                    </AdminSelect>
+                                    {mode === 'catalogue' && (
+                                        <AdminInput aria-label="Catalogue file URL" type="url" placeholder="GitHub file URL (.json or .pb)"
+                                            value={form.metadata?.catalogue_url || ''} onChange={e => {
+                                                const catalogue_url = e.target.value;
+                                                setForm((f: any) => ({ ...f, metadata: { ...f.metadata, catalogue_url } }));
+                                            }} />
+                                    )}
+                                    <p className="text-xs text-[var(--text-secondary)] [overflow-wrap:anywhere]">
+                                        {source ? source.kind === 'catalogue'
+                                            ? 'Tracks ' + source.repo + ' · ' + source.branch + '/' + source.path
+                                            : source.kind === 'release' ? 'Tracks published releases from ' + source.repo
+                                            : 'Shows code changes in ' + source.repo + ' as source activity.'
+                                            : mode === 'catalogue' ? 'Paste a public GitHub file link or its raw URL.'
+                                            : mode === 'manual' ? 'Leave the date blank to hide it.'
+                                            : mode === 'auto' ? 'No supported feed detected. You can set a date or choose a GitHub file.'
+                                            : 'Enter a GitHub project URL in the repository field.'}
+                                    </p>
+                                </AdminFormField>
+                            )}
+                            <AdminFormField label={mode === 'manual' ? 'Reported update date' : 'Reported update date (fallback)'} diffValue={getDiff('last_updated')}>
+                                <AdminInput aria-label="Reported update date" type="date" value={form.last_updated?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_updated: e.target.value }))} />
                             </AdminFormField>
                         </div>
                     )}

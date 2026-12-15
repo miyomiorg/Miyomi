@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import React from 'react';
+import { AppLogo } from './AppLogo';
 import type { ExtensionData } from '../types/data';
 import { FlagDisplay } from './FlagDisplay';
 import { useAccentColor } from '../hooks/useAccentColor';
 import { CardLink } from './CardLink';
-import { LoveButton } from './LoveButton';
+import { ExtensionScore } from './ExtensionScore';
 import { TagBadge } from './TagBadge';
 import { RepositoryStatus } from './RepositoryStatus';
 import { MatchedTagChips } from './MatchedTagChips';
@@ -13,13 +13,12 @@ interface ExtensionGridCardProps {
   key?: string | number;
   extension: ExtensionData;
   isHighlighted?: boolean;
-  hideLikes?: boolean;
   matchedTags?: string[];
   onSelect: (extensionId: string) => void;
 }
 
-// Memoized: list pages re-render on every search keystroke / like change.
-export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extension, isHighlighted, hideLikes, matchedTags, onSelect }: ExtensionGridCardProps) {
+// Memoized: list pages re-render on every search keystroke.
+export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extension, isHighlighted, matchedTags, onSelect }: ExtensionGridCardProps) {
   const ref = extension.slug || extension.id;
   const handleSelect = () => onSelect(ref);
   const accentColor = useAccentColor({
@@ -27,38 +26,6 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
     preferredColor: extension.accentColor,
     defaultColor: 'var(--brand)',
   });
-  const [imageError, setImageError] = useState(false);
-  useEffect(() => setImageError(false), [extension.logoUrl]);
-
-  const renderLogo = () => {
-    const showFallback = imageError || !extension.logoUrl?.trim();
-
-    if (showFallback) {
-      return (
-        <div
-          className="w-full h-full flex items-center justify-center text-white"
-          style={{ backgroundColor: accentColor, fontWeight: 600, fontSize: '20px' }}
-        >
-          {extension.name.charAt(0)}
-        </div>
-      );
-    }
-
-    return (
-      <img
-        src={extension.logoUrl}
-        alt={`${extension.name} logo`}
-        className="w-full h-full object-cover"
-        loading="lazy"
-        decoding="async"
-        width={48}
-        height={48}
-        referrerPolicy="no-referrer"
-        onError={() => setImageError(true)}
-      />
-    );
-  };
-
   return (
     // The title is a stretched link (CardLink) covering the whole card.
     <div
@@ -69,9 +36,10 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
     >
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-2 sm:gap-3 mb-2 sm:mb-3">
         <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden bg-[var(--chip-bg)] group-hover:scale-105 transition-transform">
-          {renderLogo()}
+          <AppLogo name={extension.name} logoUrl={extension.logoUrl} iconColor={`color-mix(in srgb, ${accentColor} 42%, #18223a)`}
+            className="w-12 h-12" roundedClass="rounded-xl" textClassName="text-xl" />
         </div>
-        <div className="flex-1 min-w-0 text-center sm:text-left">
+        <div className="flex-1 min-w-0 max-w-full text-center sm:text-left">
           <h3
             className="font-['Inter',sans-serif] text-[var(--text-primary)] mb-1 line-clamp-2"
             style={{ fontWeight: 600, fontSize: '14px', lineHeight: '1.3', wordBreak: 'break-word' }}
@@ -84,11 +52,11 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
           <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap mb-1">
             {extension.types.map((tag, index) => (
               <React.Fragment key={index}>
-                <TagBadge tag={tag} />
+                <TagBadge tag={tag} forceFull />
               </React.Fragment>
             ))}
             {extension.types.length > 0 && <span className="h-4 w-px bg-[var(--divider)]" aria-hidden="true"></span>}
-            <FlagDisplay region={extension.language || (extension as any).region || ''} size="small" />
+            <FlagDisplay region={extension.language || extension.region || ''} size="small" />
           </div>
         </div>
       </div>
@@ -106,23 +74,7 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
         />
       </div>
 
-      {/* Footer: Love Button and View Details */}
-      <div className="mt-auto pt-3 border-t border-[var(--divider)] w-full flex items-center justify-between">
-        {!hideLikes && <LoveButton itemId={extension.id} itemType="extension" fallbackCount={extension.likes || 0} />}
-
-        <button
-          onClick={(event) => {
-            event.stopPropagation();
-            handleSelect();
-          }}
-          className="relative z-10 flex items-center justify-center text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand)] transition-colors p-2.5 -m-1 rounded-md hover:bg-[var(--divider)]"
-          title="View Details"
-          aria-label={`View ${extension.name} details`}
-        >
-          {hideLikes && <span className="mr-2">View details</span>}
-          <ExternalLink className="w-4 h-4" />
-        </button>
-      </div>
+      <ExtensionScore extension={extension} />
     </div>
   );
 });

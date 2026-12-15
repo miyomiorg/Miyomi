@@ -8,14 +8,13 @@ import { ExtensionGridCard } from '../components/ExtensionGridCard';
 import { Skeleton } from '../components/ui/skeleton';
 import { ExtensionListCard } from '../components/ExtensionListCard';
 import { AnimatePresence } from 'motion/react';
-import { useLikes } from '../context/LikeContext';
 import { useAppMeta } from '../hooks/useAppMeta';
 
 interface ExtensionsPageProps {
   onNavigate?: (path: string) => void;
 }
 
-type SortOption = 'name-asc' | 'name-desc' | 'updated-desc' | 'updated-asc' | 'loved' | 'added-desc' | 'added-asc';
+type SortOption = 'name-asc' | 'name-desc' | 'updated-desc' | 'updated-asc' | 'rating-desc' | 'rating-asc' | 'added-desc' | 'added-asc';
 
 const defaultApps = ['All', 'Aniyomi', 'Mihon', 'Dantotsu', 'Mangayomi'];
 const types = ['All', 'Anime', 'Manga', 'Light Novel'];
@@ -91,14 +90,16 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
   const [sortBy, setSortBy] = useState<SortOption>(() => {
     if (typeof window === 'undefined') return 'name-asc';
     const val = new URLSearchParams(window.location.search).get('sort');
+    if (val === 'loved' || val === 'loved-desc') return 'rating-desc';
+    if (val === 'loved-asc') return 'rating-asc';
     return (val as SortOption) || 'name-asc';
   });
 
 
   const sortFields = [
     { id: 'name', label: 'Names', defaultDir: 'asc' },
-    { id: 'updated', label: 'Updated', defaultDir: 'desc' },
-    { id: 'loved', label: 'Loved', defaultDir: 'desc' },
+    { id: 'updated', label: 'Listing edits', defaultDir: 'desc' },
+    { id: 'rating', label: 'Rating', defaultDir: 'desc' },
     { id: 'added', label: 'Added', defaultDir: 'desc' },
   ] as const;
 
@@ -128,12 +129,9 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
 
 
 
-  const { getLikeData } = useLikes();
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const navType = useNavigationType();
-  // See SoftwarePage: deferred search, like-independent ordering, prebuilt index.
   const deferredQuery = useDeferredValue(searchQuery);
-  const likeSort = sortBy.startsWith('loved') ? getLikeData : null;
   const searchIndex = useMemo(
     () => new Map(unifiedExtensions.map((ext) => [ext.id, [
       ext.name, ...ext.types, ext.language, (ext as any).region, ext.info,
@@ -245,15 +243,15 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
         case 'name':
           return dir === 1 ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
         case 'updated': {
-          if (!a.lastUpdated && !b.lastUpdated) return 0;
-          if (!a.lastUpdated) return 1;
-          if (!b.lastUpdated) return -1;
-          return dir * a.lastUpdated.localeCompare(b.lastUpdated);
+          if (!a.listingEditedAt && !b.listingEditedAt) return 0;
+          if (!a.listingEditedAt) return 1;
+          if (!b.listingEditedAt) return -1;
+          return dir * a.listingEditedAt.localeCompare(b.listingEditedAt);
         }
-        case 'loved': {
-          const aLoved = likeSort?.(a.id).count ?? 0;
-          const bLoved = likeSort?.(b.id).count ?? 0;
-          return dir * (aLoved - bLoved);
+        case 'rating': {
+          if (!a.ratingCount && !b.ratingCount) return 0;
+          if (!a.ratingCount || !b.ratingCount) return a.ratingCount ? -1 : 1;
+          return dir * ((a.rating ?? 0) - (b.rating ?? 0)) || b.ratingCount - a.ratingCount;
         }
         case 'added': {
           if (!a.createdAt && !b.createdAt) return 0;
@@ -267,7 +265,7 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
     });
 
     return filtered;
-  }, [unifiedExtensions, selectedApp, selectedType, selectedLanguage, deferredQuery, searchIndex, sortBy, likeSort, allApps]);
+  }, [unifiedExtensions, selectedApp, selectedType, selectedLanguage, deferredQuery, searchIndex, sortBy, allApps]);
 
 
   useEffect(() => {

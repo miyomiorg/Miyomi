@@ -1,10 +1,11 @@
-import { cleanInstallMetadata, safeLink } from '../../lib/sanitize.ts';
+import { cleanInstallMetadata, safeLink, safeLinks } from '../../lib/sanitize.ts';
 import { and, asc, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createDb } from '../../lib/db.ts';
 import { getUnifiedCompatibleAppsForExtension } from '../../lib/compat.ts';
 import { fail, isUuid, ok, type AppEnv } from '../../lib/http.ts';
 import { extensions } from '../../db/schema.ts';
+import { verifiedUpdate } from '../../lib/extension-updates.ts';
 
 export const extensionsRouter = new Hono<AppEnv>();
 
@@ -12,6 +13,11 @@ function publicExtension(row: typeof extensions.$inferSelect) {
   const { fields } = cleanInstallMetadata(row.metadata);
   return {
     ...row,
+    repoUrl: safeLink(row.repoUrl),
+    websiteUrl: safeLink(row.websiteUrl),
+    sourceUrl: safeLink(row.sourceUrl),
+    discordUrl: safeLink(row.discordUrl),
+    socialUrls: row.socialUrls == null ? null : safeLinks(row.socialUrls),
     autoUrl: safeLink(row.autoUrl),
     manualUrl: safeLink(row.manualUrl),
     metadata: Object.keys(fields).length ? fields : null,
@@ -69,7 +75,12 @@ extensionsRouter.get('/:idOrSlug', async (c) => {
       .where(and(eq(extensions.status, 'approved'), cond))
       .limit(1);
     if (!row) return fail(c, 404, 'Extension not found');
-    return ok(c, publicExtension(row));
+    // Keep installs available even if a preview precedes the tracking migration.
+    const verified = await verifiedUpdate(db, row).catch(() => {
+      console.warn('[extensions] update history unavailable');
+      return null;
+    });
+    return ok(c, { ...publicExtension(row), verifiedUpdate: verified });
   } catch (error) {
     console.error('[extensions] get failed:', error);
     return fail(c, 500, 'Failed to fetch extension');

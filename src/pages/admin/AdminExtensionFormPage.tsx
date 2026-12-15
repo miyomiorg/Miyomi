@@ -1,4 +1,5 @@
 import { tutorialIssue } from '@/utils/youtube';
+import { updateSource } from '@/utils/extensionTracking';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { adminExtensionsApi, adminGroupsApi } from '@/services/api';
@@ -162,6 +163,13 @@ export function AdminExtensionFormPage() {
 
     async function handleSave() {
         if (!canWrite) return;
+        const mode = form.metadata?.update_mode;
+        if ((!form.dev_status || form.dev_status === 'active') && ['catalogue', 'release', 'activity'].includes(mode) && !updateSource({
+            mode, catalogue: form.metadata.catalogue_url, repo: form.repo_url, installs: [],
+        })) {
+            toast.error(mode === 'catalogue' ? 'Choose a GitHub catalogue file ending in .json or .pb.' : 'Enter the GitHub project URL or change the update source.');
+            return;
+        }
         const issue = tutorialIssue(form.tutorials);
         if (issue) { toast.error(issue); return; }
         setSaving(true);
@@ -209,6 +217,8 @@ export function AdminExtensionFormPage() {
                 manual_url: firstCopy?.url || null,
                 metadata: {
                     ...form.metadata,
+                    replacement_id: form.dev_status === 'discontinued' ? form.metadata?.replacement_id : undefined,
+                    catalogue_url: mode === 'catalogue' ? form.metadata?.catalogue_url : undefined,
                     install_urls: validInstallUrls,
                     git_provider: form.git_provider || (form.repo_url ? detectGitProvider(form.repo_url).toLowerCase() : null),
                     highlights: (form.highlightText || '').split(',').map((label: string) => label.trim()).filter(Boolean).slice(0, 3),
@@ -293,7 +303,8 @@ export function AdminExtensionFormPage() {
                 setForm={setForm} 
                 errors={errors} 
                 setErrors={setErrors} 
-                isAdmin={true} 
+                isAdmin={true}
+                manageListing
             />
         </div>
     );

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useDataCache } from './useDataCache';
 
 export interface CommitData {
   date: string;
@@ -8,141 +8,47 @@ export interface CommitData {
   sha: string;
 }
 
-interface UseGitHubLastCommitReturn {
-  commit: CommitData | null;
-  commits: CommitData[];
-  loading: boolean;
-  error: string | null;
+// Only root repository links have an unambiguous default-branch date.
+// The site footer also passes the short owner/repo form.
+function repository(value?: string): string | undefined {
+  if (!value) return;
+  const match = /^(?:https?:\/\/(?:www\.)?github\.com\/)?([a-z0-9-]+)\/([a-z0-9_.-]+)\/?(?:[?#].*)?$/i.exec(value.trim());
+  if (!match) return;
+  const repo = match[2].replace(/\.git$/i, '');
+  if (!repo || repo === '.' || repo === '..') return;
+  return match[1] + '/' + repo;
 }
 
-const CACHE_DURATION = 1000 * 60 * 10; // 10 minutes
-const commitCache: Map<string, { data: CommitData[]; timestamp: number }> = new Map();
-
-/**
- * Extracts owner/repo from a GitHub URL
- * @param url - GitHub URL (e.g., "https://github.com/owner/repo")
- * @returns "owner/repo" string or null if invalid
- */
-function extractRepoFromUrl(url: string): string | null {
-  try {
-    if (!url.startsWith('http')) {
-      const parts = url.split('/');
-      if (parts.length === 2 && parts[0] && parts[1]) {
-        return url;
-      }
-      return null;
-    }
-
-    const urlObj = new URL(url);
-    const pathParts = urlObj.pathname.split('/').filter(Boolean);
-
-    if (pathParts.length >= 2) {
-      return `${pathParts[0]}/${pathParts[1]}`;
-    }
-
-    return null;
-  } catch (error) {
-    console.error('Failed to parse GitHub URL:', error);
-    return null;
+async function fetchCommit(repo?: string): Promise<CommitData> {
+  if (!repo) throw new Error('Missing repository');
+  const response = await fetch('https://api.github.com/repos/' + repo + '/commits?per_page=1', {
+    headers: { Accept: 'application/vnd.github+json' },
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('GitHub commit unavailable');
+  const [head] = await response.json();
+  // A rebased or merged change can have a much earlier author date.
+  const date = head?.commit?.committer?.date;
+  if (!/^[0-9a-f]{40}$/i.test(head?.sha) || typeof date !== 'string' || !Number.isFinite(Date.parse(date))) {
+    throw new Error('Invalid GitHub commit');
   }
+  return {
+    date,
+    author: head.commit.author?.name ?? '',
+    message: (head.commit.message ?? '').split('\n')[0],
+    url: 'https://github.com/' + repo + '/commit/' + head.sha,
+    sha: head.sha.slice(0, 7),
+  };
 }
 
-export function useGitHubLastCommit(githubUrl?: string, fallbackDate?: string): UseGitHubLastCommitReturn {
-  const [commit, setCommit] = useState<CommitData | null>(null);
-  const [commits, setCommits] = useState<CommitData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const githubRepo = githubUrl ? extractRepoFromUrl(githubUrl) : null;
-
-    if (!githubRepo) {
-      if (fallbackDate) {
-        const fallbackCommit: CommitData = {
-          date: fallbackDate,
-          author: 'Unknown',
-          message: 'Last updated',
-          url: '',
-          sha: '',
-        };
-        setCommit(fallbackCommit);
-        setCommits([fallbackCommit]);
-      }
-      setLoading(false);
-      return;
-    }
-
-    const fetchLastCommit = async () => {
-      try {
-        const cached = commitCache.get(githubRepo);
-        if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
-          setCommits(cached.data);
-          setCommit(cached.data[0] ?? null);
-          setLoading(false);
-          return;
-        }
-
-        const response = await fetch(
-          `https://api.github.com/repos/${githubRepo}/commits?per_page=5`,
-          {
-            headers: {
-              'Accept': 'application/vnd.github.v3+json',
-            },
-          }
-        );
-
-        if (!response.ok) {
-          if (response.status === 404) {
-            throw new Error('Repository not found');
-          }
-          throw new Error(`GitHub API error: ${response.status}`);
-        }
-
-        const data = await response.json();
-
-        if (!Array.isArray(data) || data.length === 0) {
-          throw new Error('No commits found');
-        }
-
-        const commitList: CommitData[] = data.slice(0, 5).map((item: any) => ({
-          date: item.commit.author.date,
-          author: item.commit.author.name,
-          message: item.commit.message.split('\n')[0],
-          url: item.html_url,
-          sha: item.sha.substring(0, 7),
-        }));
-
-        commitCache.set(githubRepo, {
-          data: commitList,
-          timestamp: Date.now(),
-        });
-
-        setCommits(commitList);
-        setCommit(commitList[0] ?? null);
-        setError(null);
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to fetch commit data';
-        setError(errorMessage);
-        console.error('GitHub commit fetch error:', err);
-
-        if (fallbackDate) {
-          const fallbackCommit: CommitData = {
-            date: fallbackDate,
-            author: 'Unknown',
-            message: 'Last updated',
-            url: '',
-            sha: '',
-          };
-          setCommit(fallbackCommit);
-          setCommits([fallbackCommit]);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchLastCommit();
-  }, [githubUrl, fallbackDate]);
-
-  return { commit, commits, loading, error };
+export function useGitHubLastCommit(githubUrl?: string) {
+  const repo = repository(githubUrl);
+  const { data, loading } = useDataCache(
+    'github_commit:' + repo,
+    () => fetchCommit(repo),
+    { enabled: !!repo, ttl: 10 * 60_000 },
+  );
+  return { commit: repo ? data : null, loading };
 }

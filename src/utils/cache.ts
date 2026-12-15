@@ -20,7 +20,14 @@ export const CACHE_REVISION_KEY = 'miyomi-data-revision';
 export class CacheManager {
     static revision = 0;
 
+    static remove(key: string): void {
+        // An in-flight read must not repopulate a key discarded after a write.
+        CacheManager.revision++;
+        try { localStorage.removeItem(PREFIX + key); } catch { /* Storage disabled. */ }
+    }
+
     static invalidate(): void {
+        if (typeof window === 'undefined') return;
         CacheManager.revision++;
         try {
             for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);

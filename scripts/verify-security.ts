@@ -212,6 +212,26 @@ try {
     assert.equal(row?.download_url, null);
     assert.equal(row?.website_url, 'https://ok.test');
   });
+  await check('legacy project and fork links are filtered on list and detail reads without changing stored data', async () => {
+    const invalid = 'data:text/plain,bad';
+    const valid = 'https://example.org/project';
+    const links = JSON.stringify([invalid, valid]);
+    sqlite.prepare("UPDATE apps SET upstream_url=?, social_urls=? WHERE id='app-1'").run(invalid, links);
+    sqlite.prepare("UPDATE extensions SET source_url=?, social_urls=? WHERE id='ext-1'").run(invalid, links);
+    for (const [path, slug, field] of [['apps', 'app', 'upstreamUrl'], ['extensions', 'ext', 'sourceUrl']]) {
+      const list = await request('/api/' + path);
+      const detail = await request('/api/' + path + '/' + slug);
+      assert.equal(list.status, 200);
+      assert.equal(detail.status, 200);
+      const item = (await list.json()).data.find((row: { slug: string }) => row.slug === slug);
+      for (const row of [item, (await detail.json()).data]) {
+        assert.equal(row[field], null);
+        assert.deepEqual(row.socialUrls, [valid]);
+      }
+    }
+    assert.equal(sqlite.prepare("SELECT upstream_url FROM apps WHERE id='app-1'").get()?.upstream_url, invalid);
+    assert.equal(sqlite.prepare("SELECT source_url FROM extensions WHERE id='ext-1'").get()?.source_url, invalid);
+  });
   await check('extension install links are normalized on save and on legacy reads', async () => {
     const good = { url: 'tachiyomi://add-repo?url=x', label: 'Install', type: 'auto' };
     const bad = { url: 'data:text/plain,bad', type: 'auto' };
@@ -239,7 +259,8 @@ try {
   await check('submitters cannot set counters, slug, status, SEO or arbitrary metadata', () => {
     const out = stripSubmitterPrivileged({
       name: 'A', likes_count: 9999, downloadCount: 5, slug: 'hijack', status: 'approved', seo_title: 'x',
-      metadata: { install_urls: [{ url: 'https://x' }], evil: true },
+      metadata: { install_urls: [{ url: 'https://x' }], replacement_id: 'unapproved',
+        update_mode: 'catalogue', catalogue_url: 'https://example.org/index.json', evil: true },
     });
     assert.deepEqual(out, { name: 'A', metadata: { install_urls: [{ url: 'https://x' }] } });
   });
@@ -290,6 +311,17 @@ try {
       assert.deepEqual((await (await vote(path, cookie, 0)).json() as any).data, { counts: [0, 0, 0, 0, 0], mine: 0 });
     });
   }
+  await check('the directory only exposes aggregate votes for approved extensions', async () => {
+    sqlite.exec("INSERT INTO extensions (id, name, slug, status) VALUES ('ext-private', 'Private', 'private', 'pending')");
+    const insert = sqlite.prepare("INSERT INTO ratings(item_type, item_id, voter_id, score) VALUES (?, ?, ?, ?)");
+    insert.run('extension', 'ext-private', 'test-a', 1);
+    insert.run('app', 'ext-1', 'test-b', 1);
+    insert.run('extension', 'ext-1', 'test-c', 4);
+    insert.run('extension', 'ext-1', 'test-d', 5);
+    const res = await request('/api/ratings/extensions');
+    assert.equal(res.headers.get('Set-Cookie'), null);
+    assert.deepEqual((await res.json()).data, [{ id: 'ext-1', average: 4.5, count: 2 }]);
+  });
   await check('ratings reject invalid targets, scores, cross-origin and forged votes', async () => {
     const path = '/api/ratings/app/app-1';
     const cookie = await ratingCookie(path);

@@ -825,6 +825,12 @@ export type Database = {
         }
         Relationships: []
       }
+      extension_updates: {
+        Row: { source: string; attempted_at: number; checked_at: number | null; published_at: string | null; reference: string | null }
+        Insert: { source: string; attempted_at: number; checked_at?: number | null; published_at?: string | null; reference?: string | null }
+        Update: Partial<Database["public"]["Tables"]["extension_updates"]["Insert"]>
+        Relationships: []
+      }
       ratings: {
         Row: { item_type: string; item_id: string; voter_id: string; score: number }
         Insert: { item_type: string; item_id: string; voter_id: string; score: number }

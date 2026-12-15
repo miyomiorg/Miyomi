@@ -239,6 +239,26 @@ and run `npm run d1:migrate:remote` against the intended database. Confirm
 deletion of apps and extensions use the new table. Existing likes stay intact.
 Ratings use the existing `SESSION_SECRET` to sign a separate browser cookie.
 
+For automatic extension dates, apply `0010_extension_updates.sql` to the
+Worker's D1 database before release. It adds a cache table without changing any
+existing listing or rating. The scheduled handler at minutes 7 and 37 UTC
+checks up to 15 distinct public GitHub sources, oldest checks first. Shared
+catalogues use one lookup. Larger directories take multiple runs. A GitHub
+rate limit ends the batch early. The last successful result remains eligible
+for seven days. No GitHub token is needed.
+
+In the admin extension editor, Automatic uses a recognized GitHub catalogue
+from the install buttons, including raw files and jsDelivr mirrors. For a
+project without a detected catalogue it can use the latest published release.
+For other feeds choose an explicit GitHub file, a manual date, or source
+activity. Source activity is always labelled separately. The listing's saved
+date is the fallback. Without a usable date the date line is hidden.
+Discontinued listings can recommend another approved active extension.
+
+Run `npm run verify:cron` for isolated scheduled checks. A local Wrangler
+instance with `--test-scheduled` can exercise the trigger using cron
+`7,37 * * * *`. Use a disposable local D1 database for these checks.
+
 Single Worker deployment (after database and secrets are configured):
 
 1. `npm run build:release` (produces `dist/` incl. OG images)

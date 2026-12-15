@@ -3,7 +3,7 @@ import type { ExtensionData } from '../types/data';
 import { CardLink } from './CardLink';
 import { FlagDisplay } from './FlagDisplay';
 import { useAccentColor } from '../hooks/useAccentColor';
-import { LoveButton } from './LoveButton';
+import { ExtensionScore } from './ExtensionScore';
 import { AppLogo } from './AppLogo';
 import { TagBadge } from './TagBadge';
 import { RepositoryStatus } from './RepositoryStatus';
@@ -38,7 +38,7 @@ export const ExtensionListCard = React.memo(function ExtensionListCard({ extensi
         <AppLogo
           name={extension.name}
           logoUrl={extension.logoUrl}
-          iconColor={accentColor}
+          iconColor={`color-mix(in srgb, ${accentColor} 42%, #18223a)`}
           className="w-12 h-12"
           roundedClass="rounded-xl"
           textClassName="text-base"
@@ -56,11 +56,11 @@ export const ExtensionListCard = React.memo(function ExtensionListCard({ extensi
         <div className="flex flex-wrap items-center gap-1.5 mb-1">
           {extension.types.map((tag, index) => (
             <React.Fragment key={index}>
-              <TagBadge tag={tag} />
+              <TagBadge tag={tag} forceFull />
             </React.Fragment>
           ))}
           {extension.types.length > 0 && <span className="h-4 w-px bg-[var(--divider)]" aria-hidden="true"></span>}
-          <FlagDisplay region={extension.language || (extension as any).region || ''} size="small" />
+          <FlagDisplay region={extension.language || extension.region || ''} size="small" />
         </div>
 
         {(extension.shortDescription || extension.info) && (
@@ -71,10 +71,7 @@ export const ExtensionListCard = React.memo(function ExtensionListCard({ extensi
         <MatchedTagChips tags={matchedTags} className="mt-1" />
       </div>
 
-      {/* Action - Love Button */}
-      <div className="flex flex-col items-end justify-center self-stretch flex-shrink-0 pl-3 border-l border-[var(--divider)]/30 border-dashed ml-2 gap-2">
-        <LoveButton itemId={extension.id} itemType="extension" fallbackCount={extension.likes || 0} />
-      </div>
+      <ExtensionScore extension={extension} compact />
     </div>
   );
 });

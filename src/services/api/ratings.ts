@@ -1,3 +1,4 @@
+import { CacheManager } from '@/utils/cache';
 import { http } from './http';
 
 export type RatingTarget = { type: 'app' | 'extension'; id: string };
@@ -16,8 +17,23 @@ function validate(data: Rating): Rating {
   return data;
 }
 
+export const extensionScoresKey = 'extension_rating_summaries';
+type ExtensionScore = { id: string; average: number; count: number };
+
 export const ratingsApi = {
+  extensionScores: async () => {
+    const rows = await http.get<ExtensionScore[]>('/ratings/extensions');
+    if (!Array.isArray(rows) || rows.some(row => typeof row?.id !== 'string' ||
+      !Number.isFinite(row.average) || row.average < 1 || row.average > 5 ||
+      !Number.isSafeInteger(row.count) || row.count < 1)) {
+      throw new Error('Invalid extension ratings');
+    }
+    return rows;
+  },
   get: (target: RatingTarget) => http.get<Rating>(path(target)).then(validate),
-  set: (target: RatingTarget, score: number) =>
-    http.post<Rating>(path(target), { score }).then(validate),
+  set: async (target: RatingTarget, score: number) => {
+    const result = validate(await http.post<Rating>(path(target), { score }));
+    if (target.type === 'extension') CacheManager.remove(extensionScoresKey);
+    return result;
+  },
 };

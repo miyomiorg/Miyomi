@@ -9,6 +9,7 @@ import { apiRouter } from './routes/index.ts';
 import { seoRouter } from './routes/pages/seo.ts';
 import { sitemapRouter } from './routes/pages/sitemap.ts';
 import { runCronJobs } from './lib/cron.ts';
+import { refreshExtensionUpdates } from './lib/extension-updates.ts';
 import { publicCache } from './lib/public-cache.ts';
 
 /**
@@ -88,7 +89,8 @@ app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
  * Cloudflare Cron Trigger (see `triggers` in wrangler.toml) —
  * scheduled maintenance jobs (rate-limit & stale record cleanup).
  */
-export async function scheduled(_event: ScheduledEvent, env: Bindings): Promise<void> {
+export async function scheduled(event: ScheduledEvent, env: Bindings): Promise<void> {
+  if (event.cron === '7,37 * * * *') return refreshExtensionUpdates(env);
   await runCronJobs(env);
 }
 

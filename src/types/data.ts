@@ -70,6 +70,10 @@ export interface InstallUrl {
 }
 
 export interface ExtensionData {
+    verifiedUpdate?: import('../utils/extensionTracking').ExtensionUpdate;
+    listingEditedAt?: string;
+    replacementId?: string;
+    ratingCount?: number;
     highlights?: string[];
     platforms?: string[];
     author?: string;

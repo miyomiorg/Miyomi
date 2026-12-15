@@ -13,6 +13,7 @@ import {
 import type { BatchItem } from 'drizzle-orm/batch';
 import { runBatch, type createDb } from '../../lib/db.ts';
 import { cleanInstallMetadata, safeLink, safeLinks } from '../../lib/sanitize.ts';
+import { catalogueFile, updateMode } from '../../../src/utils/extensionTracking.ts';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -167,6 +168,13 @@ export function prepareExtensionPayload(raw: Record<string, unknown>, isUpdate =
         : null;
 
   const { fields: cleanMetadata, links: validInstallUrls } = cleanInstallMetadata(data.metadata, data.installUrls);
+  const mode = updateMode(cleanMetadata.update_mode);
+  if (mode === 'auto') delete cleanMetadata.update_mode;
+  else cleanMetadata.update_mode = mode;
+  const custom = mode === 'catalogue' && catalogueFile(cleanMetadata.catalogue_url);
+  if (custom && custom.kind === 'catalogue') {
+    cleanMetadata.catalogue_url = 'https://raw.githubusercontent.com/' + custom.repo + '/' + custom.branch + '/' + custom.path;
+  } else delete cleanMetadata.catalogue_url;
   const firstAuto = validInstallUrls.find((u) => u.type === 'auto');
   const firstCopy = validInstallUrls.find((u) => u.type === 'copy');
   const autoUrl = safeLink(data.autoUrl) || firstAuto?.url || null;

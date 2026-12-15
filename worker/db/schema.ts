@@ -797,6 +797,16 @@ export const compatibilityGroupsRelations = relations(compatibilityGroups, (rel)
 }));
 
 
+// Shared by listings that install from the same upstream source. Refreshes
+// never mutate editor-owned records or the listing edit timestamp.
+export const extensionUpdates = sqliteTable('extension_updates', {
+  source: text('source').primaryKey(),
+  attemptedAt: integer('attempted_at').notNull(),
+  checkedAt: integer('checked_at'),
+  publishedAt: text('published_at'),
+  reference: text('reference'),
+});
+
 export const ratings = sqliteTable('ratings', {
   itemType: text('item_type', { enum: ['app', 'extension'] }).notNull(),
   itemId: text('item_id').notNull(),
