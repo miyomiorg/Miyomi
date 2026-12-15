@@ -71,7 +71,7 @@ export const ExtensionListCard = React.memo(function ExtensionListCard({ extensi
         <MatchedTagChips tags={matchedTags} className="mt-1" />
       </div>
 
-      <ListingScore rating={extension.rating} ratingCount={extension.ratingCount} compact />
+      <ListingScore rating={extension.rating} ratingCount={extension.ratingCount} downloads={extension.downloadCount} compact />
     </div>
   );
 });

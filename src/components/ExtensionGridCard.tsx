@@ -74,7 +74,7 @@ export const ExtensionGridCard = React.memo(function ExtensionGridCard({ extensi
         />
       </div>
 
-      <ListingScore rating={extension.rating} ratingCount={extension.ratingCount} />
+      <ListingScore rating={extension.rating} ratingCount={extension.ratingCount} downloads={extension.downloadCount} />
     </div>
   );
 });
