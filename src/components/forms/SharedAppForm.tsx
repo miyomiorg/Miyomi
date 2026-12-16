@@ -1,3 +1,5 @@
+import { AlternativeField } from './AlternativeField';
+import { canSuggestAlternative } from '@/utils/listingAlternative';
 import { TagPreview } from '@/components/ListingTags';
 import React, { useState, useEffect } from 'react';
 import { guidesApi, groupsApi, extensionsApi } from '@/services/api';
@@ -24,9 +26,9 @@ const CONTENT_TYPE_OPTIONS = ['Anime', 'Manga', 'Light Novel', 'Multi'];
 const TAG_OPTIONS = ['Free', 'Paid', 'Open Source', 'Ad-free', 'NSFW', 'Reader', 'Tracker', 'Downloader'];
 
 export function SharedAppForm({ 
-    form, setForm, errors, setErrors, isAdmin = true, isBasicMode = false, originalData 
+    form, setForm, errors, setErrors, isAdmin = true, isBasicMode = false, originalData, manageListing = false
 }: { 
-    form: any, setForm: any, errors: any, setErrors: any, isAdmin?: boolean, isBasicMode?: boolean, originalData?: any 
+    form: any, setForm: any, errors: any, setErrors: any, isAdmin?: boolean, isBasicMode?: boolean, originalData?: any, manageListing?: boolean
 }) {
     const getDiff = (field: string) => {
         return getFieldDiff(field, originalData, form);
@@ -317,15 +319,20 @@ export function SharedAppForm({
                                 </AdminFormField>
                             )}
                             <AdminFormField label="Development Status" diffValue={getDiff('dev_status')}>
-                                <AdminSelect value={form.dev_status || 'active'} onChange={e => setForm((f: any) => ({ ...f, dev_status: e.target.value }))}>
+                                <AdminSelect className="h-[42px]" value={form.dev_status || 'active'} onChange={e => setForm((f: any) => ({ ...f, dev_status: e.target.value }))}>
                                     <option value="active">Active</option>
                                     <option value="discontinued">Discontinued</option>
+                                    <option value="archived">Archived</option>
                                     <option value="abandoned">Abandoned</option>
                                     <option value="suspended">Suspended</option>
                                     <option value="dmca">DMCA</option>
                                     <option value="dead">Dead</option>
                                 </AdminSelect>
                             </AdminFormField>
+                            {isAdmin && manageListing && canSuggestAlternative(form.dev_status) && (
+                                <AlternativeField kind="app" ownId={form.id} value={form.metadata?.replacement_id}
+                                    onChange={replacement_id => setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }))} />
+                            )}
                         </div>
                     )}
                 </div>

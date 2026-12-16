@@ -1,3 +1,4 @@
+import { alternativeId } from '@/utils/listingAlternative';
 import { useDataCache } from './useDataCache';
 import { extensionsApi } from '@/services/api';
 import { ApiError } from '@/services/api/http';
@@ -18,8 +19,7 @@ export function useExtension(extensionId?: string): { extension: ExtensionData |
     const meta = data.metadata as any;
     return {
       id: data.id,
-      replacementId: typeof meta?.replacement_id === 'string' && /^[\w-]{1,64}$/.test(meta.replacement_id)
-        ? meta.replacement_id : undefined,
+      replacementId: alternativeId(meta?.dev_status, data.id, meta?.replacement_id),
       highlights: data.metadata?.highlights,
       author: data.author || undefined,
       platforms: data.platforms || [],

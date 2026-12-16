@@ -37,6 +37,7 @@ export function useAppMeta(options: DirectoryOptions = {}): { apps: AppData[]; l
       forkOf: app.fork_of,
       upstreamUrl: app.upstream_url,
       status: app.status,
+      devStatus: app.metadata?.dev_status || undefined,
       downloads: app.download_count || undefined,
       createdAt: app.created_at || undefined,
     }));

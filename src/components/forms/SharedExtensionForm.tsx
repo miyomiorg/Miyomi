@@ -1,4 +1,5 @@
-import { useExtensions } from '@/hooks/useExtensions';
+import { AlternativeField } from './AlternativeField';
+import { canSuggestAlternative } from '@/utils/listingAlternative';
 import { updateMode, updateSource } from '@/utils/extensionTracking';
 import { TagPreview } from '@/components/ListingTags';
 import React, { useState, useEffect } from 'react';
@@ -38,14 +39,11 @@ export function SharedExtensionForm({
     };
     const [fetchingGithub, setFetchingGithub] = useState(false);
     const [extractingColor, setExtractingColor] = useState(false);
-    const showReplacement = isAdmin && manageListing && form.dev_status === 'discontinued';
     const mode = updateMode(form.metadata?.update_mode);
     const source = manageListing && updateSource({
         mode, catalogue: form.metadata?.catalogue_url, repo: form.repo_url,
         installs: (form.install_urls || []).map((item: InstallUrlEntry) => item.url),
     });
-    const { extensions, loading: loadingExtensions } = useExtensions({ enabled: showReplacement, includeRatings: false });
-    const replacements = showReplacement ? extensions.filter(ext => ext.id !== form.id && (!ext.devStatus || ext.devStatus === 'active')) : [];
     const repoProvider = form.git_provider || 'github';
     const [manuallySelectedProvider, setManuallySelectedProvider] = useState(false);
     const [appOptions, setAppOptions] = useState<string[]>([]);
@@ -336,27 +334,16 @@ export function SharedExtensionForm({
                                     <option value="pending">Pending</option>
                                     <option value="on_hold">On Hold</option>
                                     <option value="discontinued">Discontinued</option>
+                                    <option value="archived">Archived</option>
                                     <option value="abandoned">Abandoned</option>
                                     <option value="suspended">Suspended</option>
                                     <option value="dmca">DMCA</option>
                                     <option value="dead">Dead</option>
                                 </AdminSelect>
                             </AdminFormField>
-                            {showReplacement && (
-                                <AdminFormField label="Recommended replacement (optional)">
-                                    <AdminSelect aria-label="Recommended replacement" value={form.metadata?.replacement_id || ""} disabled={loadingExtensions}
-                                        onChange={e => {
-                                            const replacement_id = e.target.value || undefined;
-                                            setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }));
-                                        }}>
-                                        <option value="">{loadingExtensions ? "Loading repositories…" : "No recommendation"}</option>
-                                        {form.metadata?.replacement_id && !replacements.some(ext => ext.id === form.metadata.replacement_id) && (
-                                            <option value={form.metadata.replacement_id} disabled>Previous selection unavailable</option>
-                                        )}
-                                        {replacements.map(ext => <option key={ext.id} value={ext.id}>{ext.name}</option>)}
-                                    </AdminSelect>
-                                    <p className="text-xs text-[var(--text-secondary)]">Visitors see a link to this extension. Older install options stay available below it.</p>
-                                </AdminFormField>
+                            {isAdmin && manageListing && canSuggestAlternative(form.dev_status) && (
+                                <AlternativeField kind="extension" ownId={form.id} value={form.metadata?.replacement_id}
+                                    onChange={replacement_id => setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }))} />
                             )}
                             {isAdmin && manageListing && (!form.dev_status || form.dev_status === 'active') && (
                                 <AdminFormField label="Update source" className="min-w-0">
@@ -389,8 +376,8 @@ export function SharedExtensionForm({
                                     </p>
                                 </AdminFormField>
                             )}
-                            <AdminFormField label={mode === 'manual' ? 'Reported update date' : 'Reported update date (fallback)'} diffValue={getDiff('last_updated')}>
-                                <AdminInput aria-label="Reported update date" type="date" value={form.last_updated?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_updated: e.target.value }))} />
+                            <AdminFormField className="min-w-0" label={mode === 'manual' ? 'Reported update date' : 'Reported update date (fallback)'} diffValue={getDiff('last_updated')}>
+                                <AdminInput className="min-w-0 h-[42px]" aria-label="Reported update date" type="date" value={form.last_updated?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_updated: e.target.value }))} />
                             </AdminFormField>
                         </div>
                     )}

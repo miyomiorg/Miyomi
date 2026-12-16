@@ -1,9 +1,10 @@
+import { alternativeId } from '@/utils/listingAlternative';
 import { useDataCache } from './useDataCache';
 import { appsApi } from '@/services/api';
 import { ApiError } from '@/services/api/http';
 import type { AppData } from '../types/data';
 
-export function useApp(appId: string): { app: AppData | null; loading: boolean } {
+export function useApp(appId?: string): { app: AppData | null; loading: boolean } {
   const fetchApp = async (): Promise<AppData | null> => {
     if (!appId) return null;
 
@@ -17,6 +18,7 @@ export function useApp(appId: string): { app: AppData | null; loading: boolean }
 
     return {
       id: data.id,
+      replacementId: alternativeId(data.metadata?.dev_status, data.id, data.metadata?.replacement_id),
       highlights: data.metadata?.highlights,
       seoTitle: data.seo_title,
       moderatorNote: data.moderator_note,
@@ -57,7 +59,7 @@ export function useApp(appId: string): { app: AppData | null; loading: boolean }
   const { data: app, loading } = useDataCache<AppData | null>(
     `app_details_${appId}`,
     fetchApp,
-    { ttl: 60_000, refreshOnExpiry: true }
+    { ttl: 60_000, refreshOnExpiry: true, enabled: !!appId }
   );
 
   return { app, loading };

@@ -1,3 +1,4 @@
+import { alternativeId } from '@/utils/listingAlternative';
 import { tutorialIssue } from '@/utils/youtube';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -233,6 +234,7 @@ export function AdminAppFormPage() {
                 last_release_date: form.last_release_date || null,
                 metadata: {
                     ...form.metadata,
+                    replacement_id: alternativeId(form.dev_status, id, form.metadata?.replacement_id),
                     highlights: (form.highlightText || '').split(',').map((label: string) => label.trim()).filter(Boolean).slice(0, 3),
                     dev_status: form.dev_status,
                     git_provider: form.git_provider || (form.repo_url ? detectGitProvider(form.repo_url).toLowerCase() : null)
@@ -307,7 +309,8 @@ export function AdminAppFormPage() {
                 setForm={setForm} 
                 errors={errors} 
                 setErrors={setErrors} 
-                isAdmin={true} 
+                isAdmin={true}
+                manageListing
             />
         </div>
     );

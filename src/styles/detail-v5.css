@@ -250,7 +250,7 @@ a.v5-fork:hover span { text-decoration: underline; }
   padding-inline: 4px;
 }
 .v5-migration { width: min(100%, 28rem); margin-top: 6px; }
-.v5-migration a {
+.v5-migration > a {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -260,14 +260,15 @@ a.v5-fork:hover span { text-decoration: underline; }
   border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--divider));
   background: linear-gradient(110deg, color-mix(in srgb, var(--brand) 15%, transparent), color-mix(in srgb, var(--brand) 5%, transparent));
 }
-.v5-migration a:hover { border-color: var(--brand); }
+.v5-migration > a:hover { border-color: var(--brand); }
 .v5-migration img { flex: none; border-radius: 11px; object-fit: contain; }
-.v5-migration small, .v5-migration svg {
+.v5-migration small, .v5-migration > a > svg {
   color: color-mix(in srgb, var(--brand) 45%, var(--text-primary));
 }
 .v5-migration small { display: block; font-size: .8rem; font-weight: 500; }
+.v5-migration > a > span { min-width: 0; overflow-wrap: anywhere; }
 .v5-migration strong { font-size: 1.05rem; }
-.v5-migration svg { flex: none; margin-inline-start: auto; }
+.v5-migration > a > svg { flex: none; margin-inline-start: auto; }
 .v5-migration summary { cursor: pointer; padding: 12px; font-size: .875rem; color: var(--text-secondary); }
 .v5-migration a:focus-visible, .v5-install button:focus-visible {
   outline: 2px solid var(--brand);

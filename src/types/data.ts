@@ -30,6 +30,7 @@ export interface AppData {
     description: string;
     version?: string;
     devStatus?: string;
+    replacementId?: string;
     gitProvider?: string;
     contentTypes: readonly ContentType[];
     platforms: readonly Platform[];

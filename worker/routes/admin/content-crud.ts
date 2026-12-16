@@ -1,3 +1,4 @@
+import { alternativeId, canSuggestAlternative, isActive } from '../../../src/utils/listingAlternative.ts';
 import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import type { AnySQLiteTable } from 'drizzle-orm/sqlite-core';
 import { Hono } from 'hono';
@@ -26,6 +27,29 @@ import {
 } from './content.ts';
 
 type ContentKind = 'apps' | 'extensions' | 'guides' | 'blog';
+
+// Recheck the editor's choice on save. A target may have been retired or
+// unpublished since the picker loaded. Unrelated edits must still work.
+async function validAlternative(
+  db: ReturnType<typeof createDb>, table: typeof apps | typeof extensions,
+  id: string, payload: Record<string, unknown>, previous?: unknown,
+) {
+  const meta = payload.metadata as Record<string, unknown> | null;
+  if (!meta || !('replacement_id' in meta)) return true;
+  if (!canSuggestAlternative(meta.dev_status) || !meta.replacement_id) {
+    delete meta.replacement_id;
+    return true;
+  }
+  const target = alternativeId(meta.dev_status, id, meta.replacement_id);
+  if (target) {
+    const [row] = await db.select({ metadata: table.metadata }).from(table)
+      .where(and(eq(table.id, target), eq(table.status, 'approved'))).limit(1);
+    if (row && isActive((row.metadata as Record<string, unknown> | null)?.dev_status)) return true;
+  }
+  if (meta.replacement_id !== previous) return false;
+  delete meta.replacement_id;
+  return true;
+}
 
 /** Image/link fields on guides & blog posts: block dangerous URL schemes. */
 function sanitizeLinkFields(values: Record<string, unknown>) {
@@ -150,6 +174,7 @@ export function makeContentRouter(kind: ContentKind) {
         (payload as Record<string, unknown>).updatedAt = isoNow();
         if (typeof body.status === 'string') payload.status = body.status;
         const table = kind === 'apps' ? apps : extensions;
+        if (!await validAlternative(db, table, id, payload)) return fail(c, 400, 'Choose another active listing.');
         try {
           await db.insert(table).values(payload as never);
         } catch (err) {
@@ -251,6 +276,8 @@ export function makeContentRouter(kind: ContentKind) {
             : prepareExtensionPayload({ ...(existing as Record<string, unknown>), ...body }, true);
 
         const table = kind === 'apps' ? apps : extensions;
+        const previous = (existing as { metadata?: { replacement_id?: unknown } }).metadata?.replacement_id;
+        if (!await validAlternative(db, table, id, payload, previous)) return fail(c, 400, 'Choose another active listing.');
         try {
           await db.update(table).set({ ...(payload as object), updatedAt: isoNow() }).where(eq(table.id, id));
         } catch (error) {

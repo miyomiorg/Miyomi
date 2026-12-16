@@ -1,3 +1,5 @@
+import { ListingAlternative } from '../components/ListingAlternative';
+import { activeAlternative } from '../utils/listingAlternative';
 import { ListingPagination } from '../components/ListingPagination';
 import { extensionsApi } from '../services/api';
 import { useDataCache } from '../hooks/useDataCache';
@@ -5,10 +7,10 @@ import { useDetailTitle } from '../hooks/usePageTitle';
 import React, { useState } from 'react';
 import { ListingAbout } from '../components/ListingAbout';
 import { ListingBadges } from '../components/ListingBadges';
-import { ArrowRight, Download, Copy, Globe, Clock, ChevronDown, ExternalLink } from 'lucide-react';
+import { Download, Copy, Globe, Clock, ChevronDown, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { m as motion } from 'motion/react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AppGridCard } from '../components/AppGridCard';
 import { CommunityRating } from '../components/CommunityRating';
 import '../styles/detail-v5.css';
@@ -80,12 +82,8 @@ function ExtensionMeta({ extension }: { extension: ExtensionData }) {
 export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetailPageProps) {
   const { extension, loading: extensionLoading } = useExtension(extensionId);
   const discontinued = extension?.devStatus === 'discontinued';
-  const replacementId = discontinued ? extension.replacementId : undefined;
-  const { extension: target, loading: checkingReplacement } = useExtension(
-    replacementId !== extension?.id ? replacementId : undefined,
-  );
-  const replacement = target && target.id === replacementId && target.id !== extension?.id &&
-    (!target.devStatus || target.devStatus === 'active') ? target : undefined;
+  const { extension: target, loading: checkingReplacement } = useExtension(extension?.replacementId);
+  const replacement = activeAlternative(extension?.replacementId, target);
   useDetailTitle('extensions', extensionLoading, extension?.name, extension?.seoTitle);
   const { apps: allApps } = useAppMeta();
 
@@ -301,14 +299,7 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
         <ListingBadges tags={extension.types} platforms={extension.platforms} />
         {!replacement && !checkingReplacement && <ExtensionMeta extension={extension} />}
         {checkingReplacement ? <Skeleton className="h-20 w-full max-w-md rounded-xl" /> : replacement ? (
-          <div className="v5-migration">
-            <Link to={"/extensions/" + encodeURIComponent(replacement.slug || replacement.id)}>
-              {replacement.logoUrl && <img src={replacement.logoUrl} width={44} height={44} alt="" />}
-              <span><small>Recommended replacement</small><strong>{replacement.name}</strong></span>
-              <ArrowRight size={20} aria-hidden />
-            </Link>
-            {installActions && <details><summary>Legacy install options</summary>{installActions}</details>}
-          </div>
+          <ListingAlternative section="extensions" target={replacement}>{installActions}</ListingAlternative>
         ) : installActions}
         {(extension.github || website || !!extension.socialUrls?.length) && (
           <div className="v5-links">
