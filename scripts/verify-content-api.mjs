@@ -68,7 +68,7 @@ try {
     assert.equal(page.items[0].short_description, 'Updated', 'Paginated rows adapted');
     const target = await http.post(root, { name: 'Replacement ' + suffix, slug: 'replacement-' + suffix, status: 'approved' });
     cleanup.push(root + '/' + target.id);
-    const metadata = { ...row.metadata, dev_status: 'discontinued', replacement_id: target.id };
+    const metadata = { ...row.metadata, dev_status: 'active', replacement_id: target.id };
     const path = root + '/' + id;
     const publicPath = '/' + kind + '/' + id;
     await http.put(path, { status: 'approved', metadata });
@@ -80,12 +80,16 @@ try {
     for (const invalid of [id, crypto.randomUUID()]) {
       await assert.rejects(http.put(path, { metadata: { ...metadata, replacement_id: invalid } }), { status: 400 });
     }
-    await http.put(path, { metadata: { ...metadata, dev_status: 'active' } });
-    assert.equal((await http.get(publicPath)).metadata.replacement_id, undefined);
-    await http.put(path, { metadata: { ...metadata, dev_status: 'archived' } });
-    assert.equal((await http.get(path)).metadata.replacement_id, target.id);
+    for (const status of ['discontinued', 'active', 'archived', 'active']) {
+      const saved = (await http.get(path)).metadata;
+      await http.put(path, { metadata: { ...saved, dev_status: status } });
+      const reopened = await http.get(path);
+      assert.equal(reopened.metadata.dev_status, status);
+      assert.equal(reopened.metadata.replacement_id, target.id);
+    }
     delete metadata.replacement_id;
     await http.put(path, { metadata });
+    assert.equal((await http.get(path)).metadata.replacement_id, undefined);
     assert.equal((await http.get(publicPath)).metadata.replacement_id, undefined);
     console.log('PASS: ' + kind + ' set, reopen, reject invalid alternatives, reactivate and clear');
     if (kind === 'extensions') {

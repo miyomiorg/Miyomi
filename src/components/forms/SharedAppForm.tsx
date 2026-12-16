@@ -1,5 +1,4 @@
 import { AlternativeField } from './AlternativeField';
-import { canSuggestAlternative } from '@/utils/listingAlternative';
 import { TagPreview } from '@/components/ListingTags';
 import React, { useState, useEffect } from 'react';
 import { guidesApi, groupsApi, extensionsApi } from '@/services/api';
@@ -329,7 +328,7 @@ export function SharedAppForm({
                                     <option value="dead">Dead</option>
                                 </AdminSelect>
                             </AdminFormField>
-                            {isAdmin && manageListing && canSuggestAlternative(form.dev_status) && (
+                            {isAdmin && manageListing && (
                                 <AlternativeField kind="app" ownId={form.id} value={form.metadata?.replacement_id}
                                     onChange={replacement_id => setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }))} />
                             )}

@@ -1,5 +1,4 @@
 import { AlternativeField } from './AlternativeField';
-import { canSuggestAlternative } from '@/utils/listingAlternative';
 import { updateMode, updateSource } from '@/utils/extensionTracking';
 import { TagPreview } from '@/components/ListingTags';
 import React, { useState, useEffect } from 'react';
@@ -341,12 +340,8 @@ export function SharedExtensionForm({
                                     <option value="dead">Dead</option>
                                 </AdminSelect>
                             </AdminFormField>
-                            {isAdmin && manageListing && canSuggestAlternative(form.dev_status) && (
-                                <AlternativeField kind="extension" ownId={form.id} value={form.metadata?.replacement_id}
-                                    onChange={replacement_id => setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }))} />
-                            )}
                             {isAdmin && manageListing && (!form.dev_status || form.dev_status === 'active') && (
-                                <AdminFormField label="Update source" className="min-w-0">
+                                <AdminFormField label="Update source" className="min-w-0 col-span-full">
                                     <AdminSelect aria-label="Update source" value={mode} onChange={e => {
                                         const update_mode = e.target.value;
                                         setForm((f: any) => ({ ...f, metadata: { ...f.metadata, update_mode } }));
@@ -375,6 +370,10 @@ export function SharedExtensionForm({
                                             : 'Enter a GitHub project URL in the repository field.'}
                                     </p>
                                 </AdminFormField>
+                            )}
+                            {isAdmin && manageListing && (
+                                <AlternativeField kind="extension" ownId={form.id} value={form.metadata?.replacement_id}
+                                    onChange={replacement_id => setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }))} />
                             )}
                             <AdminFormField className="min-w-0" label={mode === 'manual' ? 'Reported update date' : 'Reported update date (fallback)'} diffValue={getDiff('last_updated')}>
                                 <AdminInput className="min-w-0 h-[42px]" aria-label="Reported update date" type="date" value={form.last_updated?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_updated: e.target.value }))} />

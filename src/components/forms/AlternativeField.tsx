@@ -30,7 +30,7 @@ export function AlternativeField({ kind, ownId, value, onChange }: Props) {
         {options.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </AdminSelect>
       <p className="text-xs text-[var(--text-secondary)]">
-        {value && !unavailable ? 'Visitors will see a “Try instead” link.' : 'Choose an active ' + kind + ' or leave this blank.'}
+        {value && !unavailable ? '“Try instead” appears only when this listing is retired.' : 'Choose an active ' + kind + ' or leave this blank.'}
       </p>
     </AdminFormField>
   );

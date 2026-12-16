@@ -1,4 +1,3 @@
-import { alternativeId } from '@/utils/listingAlternative';
 import { tutorialIssue } from '@/utils/youtube';
 import { updateSource } from '@/utils/extensionTracking';
 import { useEffect, useState } from 'react';
@@ -218,7 +217,6 @@ export function AdminExtensionFormPage() {
                 manual_url: firstCopy?.url || null,
                 metadata: {
                     ...form.metadata,
-                    replacement_id: alternativeId(form.dev_status, id, form.metadata?.replacement_id),
                     catalogue_url: mode === 'catalogue' ? form.metadata?.catalogue_url : undefined,
                     install_urls: validInstallUrls,
                     git_provider: form.git_provider || (form.repo_url ? detectGitProvider(form.repo_url).toLowerCase() : null),

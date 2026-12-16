@@ -5,7 +5,11 @@ export function canSuggestAlternative(status: unknown) {
 }
 
 export function alternativeId(status: unknown, ownId: string | undefined, value: unknown) {
-  return canSuggestAlternative(status) && typeof value === 'string' &&
+  return canSuggestAlternative(status) ? selectedAlternativeId(ownId, value) : undefined;
+}
+
+export function selectedAlternativeId(ownId: string | undefined, value: unknown) {
+  return typeof value === 'string' &&
     /^[\w-]{1,64}$/.test(value) && value !== ownId ? value : undefined;
 }
 

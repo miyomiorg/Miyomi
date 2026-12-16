@@ -1,4 +1,4 @@
-import { alternativeId, canSuggestAlternative, isActive } from '../../../src/utils/listingAlternative.ts';
+import { selectedAlternativeId, isActive } from '../../../src/utils/listingAlternative.ts';
 import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import type { AnySQLiteTable } from 'drizzle-orm/sqlite-core';
 import { Hono } from 'hono';
@@ -36,11 +36,11 @@ async function validAlternative(
 ) {
   const meta = payload.metadata as Record<string, unknown> | null;
   if (!meta || !('replacement_id' in meta)) return true;
-  if (!canSuggestAlternative(meta.dev_status) || !meta.replacement_id) {
+  if (!meta.replacement_id) {
     delete meta.replacement_id;
     return true;
   }
-  const target = alternativeId(meta.dev_status, id, meta.replacement_id);
+  const target = selectedAlternativeId(id, meta.replacement_id);
   if (target) {
     const [row] = await db.select({ metadata: table.metadata }).from(table)
       .where(and(eq(table.id, target), eq(table.status, 'approved'))).limit(1);
