@@ -102,6 +102,66 @@ try {
     assert.equal(await verifiedUpdate(db, row), null);
     assert.deepEqual(ids('rate_limits'), ['recent']);
     console.log('PASS: scheduled catalogue path, transfer, release, deduplication, visibility, quota and retention');
+    const cached = new Map<string, Response>();
+    const origin = 'https://directory.test';
+    const cache = {
+      match: async (key: Request) => cached.get(key.url)?.clone(),
+      put: async (key: Request, value: Response) => { cached.set(key.url, value.clone()); },
+    };
+    Object.defineProperty(globalThis, 'caches', { configurable: true, value: { open: async () => cache } });
+    try {
+      const calls: string[] = [];
+      globalThis.fetch = async (input, options) => {
+        const url = String(input);
+        calls.push(url);
+        assert.equal(options?.redirect, 'manual');
+        if (url === 'https://api.github.com/repos/test/catalogue' + query)
+          return Response.redirect('https://api.github.com/repositories/123/commits', 301);
+        if (url === 'https://api.github.com/repositories/123' + query)
+          return Response.json([{ commit: { committer: { date } }, html_url: commit }]);
+        if (url.endsWith('/test/plugin/releases/latest'))
+          return Response.json({ published_at: date, html_url: tag });
+        return new Response(null, { status: 429 });
+      };
+      sqlite.exec("UPDATE extension_updates SET attempted_at=" + Date.now());
+      assert.equal(await verifiedUpdate(db, row, origin), null, 'skip a recent scheduled attempt');
+      assert.equal(calls.length, 0);
+      sqlite.exec('DELETE FROM extension_updates');
+      assert.equal((await verifiedUpdate(db, row, origin))?.url, commit, 'empty history');
+      assert.equal(calls.length, 2);
+      cached.clear();
+      calls.length = 0;
+      // Reproduce a deployment still on 0009 in this disposable database.
+      sqlite.exec('DROP TABLE extension_updates');
+      await cron();
+      assert.equal(calls.length, 0);
+      const first = await verifiedUpdate(db, row, origin);
+      assert.equal(first?.url, commit);
+      assert.equal(first?.kind, 'catalogue');
+      assert.equal(first?.date, date);
+      assert.deepEqual(await verifiedUpdate(db, row, origin), first);
+      assert.equal(calls.length, 2, 'same catalogue uses edge cache after a transfer');
+      assert.equal([...cached.values()][0].headers.get('Cache-Control'), 'public, max-age=3600');
+      for (const metadata of [{ update_mode: 'manual' }, { dev_status: 'discontinued' }]) {
+        assert.equal(await verifiedUpdate(db, { ...row, metadata }, origin), null);
+      }
+      assert.equal(await verifiedUpdate(db, { ...row, manualUrl: 'https://example.com/index.json' }, origin), null);
+      assert.equal(calls.length, 2);
+      const different = { ...row, manualUrl: feed.replace('index.min.json', 'index.pb') };
+      assert.equal(await verifiedUpdate(db, different, origin), null);
+      assert.equal(await verifiedUpdate(db, different, origin), null);
+      assert.equal(calls.length, 3, 'back off after a quota error');
+      assert.equal([...cached.values()][1].headers.get('Cache-Control'), 'public, max-age=900');
+      const plugin = { ...row, manualUrl: null, repoUrl: 'https://github.com/test/plugin' };
+      assert.equal((await verifiedUpdate(db, plugin, origin))?.url, tag);
+      assert.equal(calls.length, 4);
+      globalThis.fetch = async () => Response.redirect('https://example.com/repositories/1/commits', 301);
+      assert.equal(await verifiedUpdate(db, { ...plugin, metadata: { update_mode: 'activity' } }, origin), null);
+      assert.equal(sqlite.prepare("SELECT count(*) AS n FROM extensions WHERE last_updated IS NOT NULL").get()?.n, 0);
+      console.log('PASS: pending migration, cached catalogue, release, source changes, quota, manual dates and unsafe redirects');
+    } finally {
+      Reflect.deleteProperty(globalThis, 'caches');
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -75,8 +75,8 @@ extensionsRouter.get('/:idOrSlug', async (c) => {
       .where(and(eq(extensions.status, 'approved'), cond))
       .limit(1);
     if (!row) return fail(c, 404, 'Extension not found');
-    // Keep installs available even if a preview precedes the tracking migration.
-    const verified = await verifiedUpdate(db, row).catch(() => {
+    // Keep installs available even if the upstream check fails.
+    const verified = await verifiedUpdate(db, row, new URL(c.req.url).origin).catch(() => {
       console.warn('[extensions] update history unavailable');
       return null;
     });

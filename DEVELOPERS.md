@@ -247,6 +247,12 @@ catalogues use one lookup. Larger directories take multiple runs. A GitHub
 rate limit ends the batch early. The last successful result remains eligible
 for seven days. No GitHub token is needed.
 
+When a detail page has no usable scheduled result, including while migration
+0010 is pending, the Worker can check the approved source on demand. It skips
+recent scheduled attempts for 15 minutes and allows 1.8 seconds for GitHub.
+Each edge location caches successful checks for one hour and misses for
+15 minutes. These checks never write to D1 or change the editor's date.
+
 In the admin extension editor, Automatic uses a recognized GitHub catalogue
 from the install buttons, including raw files and jsDelivr mirrors. For a
 project without a detected catalogue it can use the latest published release.

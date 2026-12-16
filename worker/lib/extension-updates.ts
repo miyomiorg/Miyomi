@@ -22,10 +22,10 @@ function tracking(row: Row) {
   return { source, request };
 }
 
-async function upstream(request: string, source: UpdateSource) {
+async function upstream(request: string, source: UpdateSource, timeout = 6000) {
   const options: RequestInit = {
     headers: { 'User-Agent': 'Miyomi-Extension-Updates', Accept: 'application/vnd.github+json' },
-    redirect: 'manual', signal: AbortSignal.timeout(6000),
+    redirect: 'manual', signal: AbortSignal.timeout(timeout),
   };
   let response = await fetch(request, options);
   // Transferred repositories (including Yuzono) redirect to the numeric API.
@@ -65,8 +65,14 @@ export async function refreshExtensionUpdates(env: Bindings) {
     repoUrl: extensions.repoUrl, metadata: extensions.metadata,
     manualUrl: extensions.manualUrl, autoUrl: extensions.autoUrl,
   }).from(extensions).where(eq(extensions.status, 'approved'));
-  const previous = await db.select({ key: extensionUpdates.source, time: extensionUpdates.attemptedAt }).from(extensionUpdates);
-  const times = new Map(previous.map(row => [row.key, row.time]));
+  const previous = await db.select({ key: extensionUpdates.source, time: extensionUpdates.attemptedAt }).from(extensionUpdates)
+    .catch(error => {
+      if (!missingHistory(error)) throw error;
+      console.warn('[extensions] Apply migration 0010 for scheduled date checks. Using on-demand checks.');
+      return null;
+    });
+  if (!previous) return;
+  const times = new Map<string, number>(previous.map(row => [row.key, row.time] as const));
   const queue = new Map<string, UpdateSource>();
   for (const row of rows) {
     const target = tracking(row);
@@ -87,12 +93,54 @@ export async function refreshExtensionUpdates(env: Bindings) {
   await db.delete(extensionUpdates).where(lt(extensionUpdates.attemptedAt, now - 30 * 86_400_000));
 }
 
-export async function verifiedUpdate(db: ReturnType<typeof createDb>, row: Row): Promise<ExtensionUpdate | null> {
+// Drizzle can wrap D1's SQLite error. Only tolerate a pending tracking
+// migration, never hide unrelated database failures from the scheduler.
+function missingHistory(error: unknown) {
+  for (let i = 0; error instanceof Error && i < 4; i++, error = error.cause) {
+    if (/no such table: (?:main\.)?extension_updates\b/i.test(error.message)) return true;
+  }
+  return false;
+}
+
+type Target = NonNullable<ReturnType<typeof tracking>>;
+
+// Cache only a validated public result (or a short negative result). The
+// key includes the full source, so changing a listing's file takes effect
+// immediately. Never pass viewer headers or a user-supplied URL upstream.
+async function edgeUpdate(target: Target, origin: string): Promise<ExtensionUpdate | null> {
+  const cache = await caches.open('extension-dates-v1');
+  const url = new URL('/_miyomi/extension-date', origin);
+  url.searchParams.set('source', target.request);
+  const key = new Request(url);
+  const hit = await cache.match(key);
+  if (hit) return hit.json<ExtensionUpdate | null>();
+
+  const result = await upstream(target.request, target.source, 1800).catch(() => undefined);
+  const update = result && result !== 'limited' ? {
+    kind: target.source.kind, date: result.publishedAt, url: result.reference, checked: result.checkedAt,
+  } : null;
+  const ttl = update ? 3600 : 900;
+  await cache.put(key, Response.json(update, {
+    headers: { 'Cache-Control': 'public, max-age=' + ttl },
+  })).catch(() => console.warn('[extensions] date cache write failed'));
+  return update;
+}
+
+export async function verifiedUpdate(db: ReturnType<typeof createDb>, row: Row, origin?: string): Promise<ExtensionUpdate | null> {
   const target = tracking(row);
   if (!target) return null;
-  // The source key changes immediately when an admin switches the feed.
-  const [record] = await db.select().from(extensionUpdates).where(eq(extensionUpdates.source, target.request)).limit(1);
-  if (!record?.checkedAt || !record.reference || !record.publishedAt ||
-      Date.now() - record.checkedAt > 7 * 86_400_000) return null;
-  return { kind: target.source.kind, date: record.publishedAt, url: record.reference, checked: record.checkedAt };
+  const [record] = await db.select().from(extensionUpdates)
+    .where(eq(extensionUpdates.source, target.request)).limit(1)
+    .catch(error => {
+      if (!missingHistory(error)) throw error;
+      return [];
+    });
+  if (record?.checkedAt && record.reference && record.publishedAt &&
+      Date.now() - record.checkedAt <= 7 * 86_400_000) {
+    return { kind: target.source.kind, date: record.publishedAt, url: record.reference, checked: record.checkedAt };
+  }
+  // Avoid repeating a check the scheduled job has just attempted.
+  if (!origin || typeof caches === 'undefined' ||
+      (record && Date.now() - record.attemptedAt < 15 * 60_000)) return null;
+  return edgeUpdate(target, origin);
 }
