@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { ProtectedRoute } from './components/admin/ProtectedRoute';
@@ -24,7 +24,7 @@ const AdminBlogPostsPage = lazyPage(() => import('./pages/admin/AdminBlogPostsPa
 const AdminBlogPostEditorPage = lazyPage(() => import('./pages/admin/AdminBlogPostEditorPage'), 'AdminBlogPostEditorPage');
 const AdminSubmissionsPage = lazyPage(() => import('./pages/admin/AdminSubmissionsPage'), 'AdminSubmissionsPage');
 const AdminGuideSubmissionsPage = lazyPage(() => import('./pages/admin/AdminGuideSubmissionsPage'), 'AdminGuideSubmissionsPage');
-const AdminLikesPage = lazyPage(() => import('./pages/admin/AdminLikesPage'), 'AdminLikesPage');
+const AdminRatingsPage = lazyPage(() => import('./pages/admin/AdminRatingsPage'), 'AdminRatingsPage');
 const AdminNoticesPage = lazyPage(() => import('./pages/admin/AdminNoticesPage'), 'AdminNoticesPage');
 const AdminDonationsPage = lazyPage(() => import('./pages/admin/AdminDonationsPage'), 'AdminDonationsPage');
 const AdminThemesPage = lazyPage(() => import('./pages/admin/AdminThemesPage'), 'AdminThemesPage');
@@ -71,7 +71,8 @@ export default function AdminApp() {
           <Route path="edit-suggestions/:id" element={<AdminReviewPage mode="edit-suggestion" />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="feedbacks" element={<AdminFeedbacksPage />} />
-          <Route path="likes" element={<AdminLikesPage />} />
+          <Route path="likes" element={<Navigate to="/admin/ratings" replace />} />
+          <Route path="ratings" element={<AdminRatingsPage />} />
           <Route path="compat-groups" element={<AdminCompatGroupsPage />} />
           <Route path="notices" element={<AdminNoticesPage />} />
           <Route path="donations" element={<AdminDonationsPage />} />

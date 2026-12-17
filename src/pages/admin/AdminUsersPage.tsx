@@ -25,7 +25,7 @@ const RESOURCES: Array<{ key: string; label: string }> = [
   { key: 'guide_submissions', label: 'Community guides' },
   { key: 'reports', label: 'Reports' },
   { key: 'feedbacks', label: 'Feedbacks' },
-  { key: 'likes', label: 'Likes' },
+  { key: 'likes', label: 'Community Ratings' },
   { key: 'notices', label: 'Notices' },
   { key: 'donations', label: 'Donations' },
   { key: 'themes', label: 'Themes' },

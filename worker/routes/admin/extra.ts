@@ -16,6 +16,9 @@ import {
   adminLogs,
   adminSessions,
   admins,
+  apps,
+  extensions,
+  ratings,
   botAttackLogs,
   faqs,
   likes,
@@ -396,6 +399,28 @@ adminExtraRouter.delete('/bot-logs', requireAdmin(), requireSuperAdmin(), async 
   } catch (error) {
     console.error('[admin/bot-logs] clear failed:', error);
     return fail(c, 500, 'Failed to clear bot logs');
+  }
+});
+
+// Keep the existing moderator permission. Return aggregate counts only.
+adminExtraRouter.get('/ratings', requireAdmin(), requireResource('likes', 'read'), async (c) => {
+  const type = c.req.query('type');
+  if (type !== 'app' && type !== 'extension') return fail(c, 400, 'Invalid listing type');
+  const table = type === 'app' ? apps : extensions;
+  const bucket = (stars: number) => sql<number>`count(case when ${ratings.score} = ${stars} then 1 end)`.as('stars_' + stars);
+  try {
+    const rows = await createDb(c.env.DB).select({
+      id: table.id, name: table.name, slug: table.slug,
+      one: bucket(1), two: bucket(2), three: bucket(3), four: bucket(4), five: bucket(5),
+    }).from(table)
+      .leftJoin(ratings, and(eq(ratings.itemId, table.id), eq(ratings.itemType, type)))
+      .where(eq(table.status, 'approved')).groupBy(table.id);
+    return ok(c, rows.map(({ id, name, slug, one, two, three, four, five }) => ({
+      id, name, slug, counts: [one, two, three, four, five],
+    })));
+  } catch (error) {
+    console.error('[admin/ratings] aggregate failed', error instanceof Error ? error.name : 'Unknown error');
+    return fail(c, 500, 'Could not load community ratings');
   }
 });
 

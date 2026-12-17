@@ -461,14 +461,9 @@ export function SharedAppForm({
                             </AdminFormField>
                         )}
                         {isAdmin && (
-                            <div className="grid grid-cols-2 gap-4">
-                                <AdminFormField label="Downloads" diffValue={getDiff('download_count')}>
-                                    <AdminInput type="number" value={form.download_count} onChange={e => setForm((f: any) => ({ ...f, download_count: parseInt(e.target.value) || 0 }))} placeholder="0" />
-                                </AdminFormField>
-                                <AdminFormField label="Legacy likes" diffValue={getDiff('likes_count')}>
-                                    <AdminInput type="number" value={form.likes_count} onChange={e => setForm((f: any) => ({ ...f, likes_count: parseInt(e.target.value) || 0 }))} placeholder="0" />
-                                </AdminFormField>
-                            </div>
+                            <AdminFormField label="Downloads" diffValue={getDiff('download_count')}>
+                                <AdminInput type="number" value={form.download_count} onChange={e => setForm((f: any) => ({ ...f, download_count: parseInt(e.target.value) || 0 }))} placeholder="0" />
+                            </AdminFormField>
                         )}
                     </div>
 

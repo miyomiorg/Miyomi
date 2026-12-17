@@ -67,6 +67,24 @@ try {
   const cookie = `miyomi_session=${token}`;
   const json = { 'Content-Type': 'application/json' };
 
+  await check('admin ratings require sign-in and expose only published aggregate counts', async () => {
+    const url = '/api/admin/ratings?type=app';
+    assert.equal((await request(url)).status, 401);
+    const headers = { Cookie: cookie };
+    assert.equal((await request('/api/admin/ratings?type=other', { headers })).status, 400);
+    try {
+      sqlite.exec("INSERT INTO apps(id,name,slug,status) VALUES ('hidden','Hidden','hidden','pending')");
+      sqlite.exec("INSERT INTO ratings(item_type,item_id,voter_id,score) VALUES ('app','app-1','one',2),('app','app-1','two',5),('app','hidden','three',3)");
+      const res = await request(url, { headers });
+      assert.equal(res.status, 200);
+      assert.deepEqual((await res.json<any>()).data, [{ id: 'app-1', slug: 'app', name: 'App', counts: [0, 1, 0, 0, 1] }]);
+      const ext = await request('/api/admin/ratings?type=extension', { headers });
+      assert.deepEqual((await ext.json<any>()).data[0].counts, [0, 0, 0, 0, 0]);
+    } finally {
+      sqlite.exec("DELETE FROM ratings WHERE voter_id IN ('one','two','three'); DELETE FROM apps WHERE id = 'hidden'");
+    }
+  });
+
   await check('public theme API exposes only the selected theme and hides preview metadata', async () => {
     sqlite.exec(`
       INSERT INTO themes (id, name, slug, is_active, is_seasonal, active_from, active_to, preview_image, assets)

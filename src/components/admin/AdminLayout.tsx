@@ -4,7 +4,7 @@ import { useAdmin } from '@/hooks/useAdmin';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import {
   LayoutDashboard, AppWindow, Puzzle, BookOpen, HelpCircle,
-  Inbox, Heart, Bell, Palette, Settings, Users, LogOut, Menu, X, ScrollText, Shield, DollarSign,
+  Inbox, Star, Bell, Palette, Settings, Users, LogOut, Menu, X, ScrollText, Shield, DollarSign,
   PenTool, Flag, MessageSquare, Layers, Bot, FileText, UserCircle, ChevronDown, BarChart3, Eye
 } from 'lucide-react';
 import { Suspense, useState, useEffect } from 'react';
@@ -54,7 +54,7 @@ const navSections: NavSection[] = [
   {
     label: 'Engagement',
     items: [
-      { path: '/admin/likes', label: 'Legacy likes', icon: Heart },
+      { path: '/admin/ratings', label: 'Community Ratings', icon: Star },
       { path: '/admin/notices', label: 'Notices', icon: Bell },
       { path: '/admin/donations', label: 'Donations', icon: DollarSign },
     ]
@@ -102,7 +102,7 @@ export function AdminLayout() {
     '/admin/edit-suggestions': 'edit_suggestions',
     '/admin/reports': 'reports',
     '/admin/feedbacks': 'feedbacks',
-    '/admin/likes': 'likes',
+    '/admin/ratings': 'likes',
     '/admin/notices': 'notices',
     '/admin/donations': 'donations',
     '/admin/themes': 'themes',
