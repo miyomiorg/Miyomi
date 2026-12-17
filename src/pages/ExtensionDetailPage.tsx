@@ -295,7 +295,7 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
         <h1>{extension.name}</h1>
         <RepositoryStatus status={extension.devStatus} />
         {extension.author && <div className="v5-credits"><span>by {extension.author}</span></div>}
-        {summary && !replacement && !checkingReplacement && <p className="v5-summary"><span className={extension.shortDescription?.trim() ? undefined : "line-clamp-3"}>{summary}</span></p>}
+        {summary && <p className="v5-summary"><span className={extension.shortDescription?.trim() ? undefined : "line-clamp-3"}>{summary}</span></p>}
         <ListingBadges tags={extension.types} platforms={extension.platforms} />
         {!replacement && !checkingReplacement && <ExtensionMeta extension={extension} />}
         {checkingReplacement ? <Skeleton className="h-20 w-full max-w-md rounded-xl" /> : replacement ? (
