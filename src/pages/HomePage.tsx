@@ -1,4 +1,5 @@
-import { Plus, Package, Star, Twitter, MessageSquare, Facebook, Search, Youtube, Info, HelpCircle, ArrowUpCircle, Smartphone, Puzzle, BookOpen, Link, Sparkles, MonitorSmartphone } from 'lucide-react';
+import { Plus, Search, Sparkles, Youtube } from 'lucide-react';
+import { Link as RouterLink } from 'react-router-dom';
 import { Button } from '../components/Button';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDataCache } from '../hooks/useDataCache';
@@ -70,24 +71,31 @@ export function HomePage({ onNavigate }: HomePageProps) {
     { icon: <Youtube className="w-5 h-5" />, label: 'YouTube', link: 'https://www.youtube.com/@iitachiyomi', color: '#FF0000', showDesktop: true, showMobile: true },
   ];
 
-  const formatCount = (value: number) => {
-    if (value >= 1000) {
-      const formatted = value % 1000 === 0 ? (value / 1000).toString() : (value / 1000).toFixed(1).replace(/\.0$/, '');
-      return `${formatted}k+`;
-    }
-    return `${value}+`;
-  };
+  const categories = [
+    { path: '/software', title: 'Software', description: 'for your Mobile and desktop', count: appsCount },
+    { path: '/extensions', title: 'Extensions', description: 'that are compatible with your favorite apps', count: extensionsCount },
+    { path: '/guides', title: 'Guides', description: 'to setup and configure your favorite apps', count: guidesCount },
+  ];
+
+  const directoryLinks = categories.map(({ path, title, description, count }) => (
+    <RouterLink
+      key={path}
+      to={path}
+      className="flex items-center gap-3 rounded-lg py-2 text-[var(--text-primary)] hover:text-[var(--brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] md:rounded-2xl md:border md:border-[var(--divider)] md:p-4 md:hover:border-[var(--brand)]"
+    >
+      <div className="flex-1 min-w-0">
+        <h3 className="font-bold text-sm mb-0.5">
+          {title === 'Guides' && <span className="md:hidden">Helpful </span>}{title}
+        </h3>
+        <p className="text-xs text-[var(--text-secondary)] leading-snug">{description}</p>
+      </div>
+      {count > 0 && <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">{count}+</span>}
+      <span aria-hidden="true">&rarr;</span>
+    </RouterLink>
+  ));
 
   return (
     <div className="max-w-7xl mx-auto pt-10 relative">
-      {/* Decorative Background Elements */}
-      {/* Desktop only: large blurred layers are costly to composite on phones. */}
-      <div className="hidden md:block absolute inset-0 overflow-hidden pointer-events-none opacity-20 -z-10">
-        <div className="absolute top-20 right-10 w-64 h-64 bg-gradient-to-br from-[#FBBF24] to-transparent rounded-full blur-3xl"></div>
-        <div className="absolute bottom-40 left-10 w-72 h-72 bg-gradient-to-br from-[#38BDF8] to-transparent rounded-full blur-3xl"></div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-[#F472B6] to-transparent rounded-full blur-3xl"></div>
-      </div>
-
       {/* Hero Section */}
       <div className="grid lg:grid-cols-2 gap-8 lg:gap-16 items-center pb-2 relative z-20">
         {/* Mobile Avatar */}
@@ -95,14 +103,12 @@ export function HomePage({ onNavigate }: HomePageProps) {
           <div className="relative w-48 h-48">
             <div className="animate-float">
               <div className="relative">
-                {/* Radial gradient glow: same look as a blurred disc, no filter cost. */}
-                <div className="absolute inset-0 rounded-full opacity-70 scale-125 bg-[radial-gradient(circle,var(--chart-2)_0%,var(--chart-1)_35%,transparent_70%)]"></div>
                 <img
                   src={avatarImage}
                   alt="Miyomi Mascot"
                   height={180}
                   width={180}
-                  className="relative z-10 object-contain drop-shadow-2xl"
+                  className="relative z-10 object-contain"
                   {...HIGH_FETCH_PRIORITY}
                 />
               </div>
@@ -118,7 +124,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
               style={{ fontSize: 'clamp(32px, 8vw, 56px)', lineHeight: '1.1', fontWeight: 800, letterSpacing: '-0.02em' }}
             >
               Miyomi
-              <div className="absolute -top-4 -right-8 w-16 h-16 bg-gradient-to-br from-[var(--chart-4)] to-[var(--chart-3)] rounded-2xl rotate-12 blur-xl opacity-40"></div>
             </h1>
           </div>
 
@@ -249,7 +254,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
                 <button
                   key={index}
                   onClick={() => window.open(social.link, '_blank')}
-                  className={`w-12 h-12 bg-[var(--bg-surface)] hover:bg-[var(--chip-bg)] border border-[var(--divider)] text-[var(--text-primary)] rounded-xl transition-all items-center justify-center shadow-sm hover:shadow-md hover:scale-105 active:scale-95 group cursor-pointer ${displayClass}`}
+                  className={`w-12 h-12 bg-[var(--bg-surface)] hover:bg-[var(--chip-bg)] border border-[var(--divider)] text-[var(--text-primary)] rounded-xl transition-all items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] hover:scale-105 active:scale-95 group cursor-pointer ${displayClass}`}
                   title={social.label}
                   aria-label={social.label}
                 >
@@ -267,19 +272,16 @@ export function HomePage({ onNavigate }: HomePageProps) {
           <div className="relative w-full max-w-lg">
             <div className="animate-float">
               <div className="relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-[var(--chart-3)] via-[var(--chart-2)] to-[var(--chart-1)] rounded-full blur-3xl opacity-50 scale-110"></div>
                 <img
                   src={avatarImage}
                   alt="Miyomi Mascot"
                   height={280}
                   width={280}
-                  className="relative z-10 object-contain drop-shadow-2xl"
+                  className="relative z-10 object-contain"
                   {...HIGH_FETCH_PRIORITY}
                 />
               </div>
             </div>
-            <div className="absolute -top-6 -left-6 w-24 h-24 bg-gradient-to-br from-[var(--chart-4)] to-transparent rounded-full blur-2xl animate-pulse"></div>
-            <div className="absolute -bottom-6 -right-6 w-32 h-32 bg-gradient-to-br from-[var(--chart-2)] to-transparent rounded-full blur-2xl animate-pulse delay-300"></div>
           </div>
         </div>
       </div>
@@ -295,65 +297,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            {/* Software Card */}
-            <div
-              onClick={() => onNavigate?.('/software')}
-              className="relative overflow-hidden bg-[var(--bg-page)] border border-[var(--divider)]/50 rounded-2xl p-4 flex items-center gap-4 hover:border-blue-500/50 hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 cursor-pointer group shadow-sm"
-            >
-              {/* Background Count */}
-              <div className="hidden md:block absolute right-12 top-1/2 -translate-y-1/2 text-6xl font-extrabold bg-gradient-to-l from-[var(--text-primary)] to-transparent bg-clip-text text-transparent opacity-5 dark:opacity-10 select-none pointer-events-none transition-transform duration-300 group-hover:scale-110 z-0">
-                {appsCount > 0 ? `${appsCount}+` : ''}
-              </div>
-
-              <div className="w-12 h-12 rounded-xl bg-[#2563eb] text-white flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform relative z-10">
-                <Smartphone className="w-6 h-6" />
-              </div>
-              <div className="flex-1 min-w-0 relative z-10">
-                <h3 className="font-bold text-[var(--text-primary)] text-sm mb-0.5">Software</h3>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">for your Mobile and desktop</p>
-              </div>
-              <div className="text-[var(--text-secondary)] group-hover:text-blue-500 transition-colors flex-shrink-0 ml-2 relative z-10">&rarr;</div>
-            </div>
-
-            {/* Extensions Card */}
-            <div
-              onClick={() => onNavigate?.('/extensions')}
-              className="relative overflow-hidden bg-[var(--bg-page)] border border-[var(--divider)]/50 rounded-2xl p-4 flex items-center gap-4 hover:border-purple-500/50 hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 cursor-pointer group shadow-sm"
-            >
-              {/* Background Count */}
-              <div className="hidden md:block absolute right-12 top-1/2 -translate-y-1/2 text-6xl font-extrabold bg-gradient-to-l from-[var(--text-primary)] to-transparent bg-clip-text text-transparent opacity-5 dark:opacity-10 select-none pointer-events-none transition-transform duration-300 group-hover:scale-110 z-0">
-                {extensionsCount > 0 ? `${extensionsCount}+` : ''}
-              </div>
-
-              <div className="w-12 h-12 rounded-xl bg-[#8b5cf6] text-white flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform relative z-10">
-                <Puzzle className="w-6 h-6" />
-              </div>
-              <div className="flex-1 min-w-0 relative z-10">
-                <h3 className="font-bold text-[var(--text-primary)] text-sm mb-0.5">Extensions</h3>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-snug line-clamp-2">that are compatible with your favorite apps</p>
-              </div>
-              <div className="text-[var(--text-secondary)] group-hover:text-purple-500 transition-colors flex-shrink-0 ml-2 relative z-10">&rarr;</div>
-            </div>
-
-            {/* Guides Card */}
-            <div
-              onClick={() => onNavigate?.('/guides')}
-              className="relative overflow-hidden bg-[var(--bg-page)] border border-[var(--divider)]/50 rounded-2xl p-4 flex items-center gap-4 hover:border-orange-500/50 hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 cursor-pointer group shadow-sm"
-            >
-              {/* Background Count */}
-              <div className="hidden md:block absolute right-12 top-1/2 -translate-y-1/2 text-6xl font-extrabold bg-gradient-to-l from-[var(--text-primary)] to-transparent bg-clip-text text-transparent opacity-5 dark:opacity-10 select-none pointer-events-none transition-transform duration-300 group-hover:scale-110 z-0">
-                {guidesCount > 0 ? `${guidesCount}+` : ''}
-              </div>
-
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-400 to-orange-400 text-white flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform relative z-10">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <div className="flex-1 min-w-0 relative z-10">
-                <h3 className="font-bold text-[var(--text-primary)] text-sm mb-0.5">Guides</h3>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">to setup and configure your favorite apps</p>
-              </div>
-              <div className="text-[var(--text-secondary)] group-hover:text-orange-500 transition-colors flex-shrink-0 ml-2 relative z-10">&rarr;</div>
-            </div>
+            {directoryLinks}
           </div>
 
           <div className="flex items-center gap-2 pt-4">
@@ -367,7 +311,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
       {/* Mobile Features / Community Card */}
       <div className="md:hidden relative z-10">
-        <div className="bg-[var(--bg-surface)] border border-[var(--divider)] rounded-[20px] p-4 shadow-sm">
+        <div className="pt-4">
           <h2 className="text-lg font-bold text-[var(--brand)] font-['Poppins',sans-serif] mb-1">
             Explore the directory
           </h2>
@@ -375,41 +319,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
             Miyomi helps anime, manga and novel fans discover:
           </p>
 
-          <div className="space-y-3 mb-3">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center flex-shrink-0">
-                <MonitorSmartphone className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-[var(--text-primary)] text-sm mb-0.5">Software</h3>
-                <p className="text-xs text-[var(--text-secondary)] leading-snug">for your Mobile and desktop</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-500 flex items-center justify-center flex-shrink-0">
-                <Puzzle className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-[var(--text-primary)] text-sm mb-0.5">Extensions</h3>
-                <p className="text-xs text-[var(--text-secondary)] leading-snug">that are compatible with your favorite apps</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-green-500/10 text-green-500 flex items-center justify-center flex-shrink-0">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-[var(--text-primary)] text-sm mb-0.5">Helpful Guides</h3>
-                <p className="text-xs text-[var(--text-secondary)] leading-snug">to setup and configure your favorite apps</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center flex-shrink-0">
-                <Link className="w-4 h-4" />
-              </div>
+          <div className="space-y-1 mb-5">
+            {directoryLinks}
+            <div className="flex items-start gap-3 py-2">
               <div className="flex-1 min-w-0">
                 <h3 className="font-bold text-[var(--text-primary)] text-sm mb-0.5">Other resources</h3>
                 <p className="text-xs text-[var(--text-secondary)] leading-snug">like links to App's socials, FAQs and more</p>
@@ -417,7 +329,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 pt-3 border-t border-[var(--divider)]/50">
+          <div className="flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-amber-400 flex-shrink-0" />
             <p className="text-xs text-[var(--text-secondary)] font-medium leading-tight">
               Everything organized in one searchable place.
