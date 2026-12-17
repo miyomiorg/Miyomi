@@ -281,12 +281,12 @@ export function AdminAppFormPage() {
 
     return (
         <div className="max-w-5xl mx-auto pb-12">
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+            <div className="sticky top-0 z-20 mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--divider)] bg-[var(--bg-page)] py-2">
                 <div className="flex items-center gap-4">
-                    <button onClick={() => navigate('/admin/apps')} className="p-2 -ml-2 rounded-lg hover:bg-[var(--bg-elev-1)] text-[var(--text-secondary)] transition-colors">
+                    <button aria-label="Back to apps" onClick={() => navigate('/admin/apps')} className="p-2 -ml-2 rounded-lg hover:bg-[var(--bg-elev-1)] text-[var(--text-secondary)] transition-colors">
                         <ArrowLeft className="w-5 h-5" />
                     </button>
-                    <h1 className="text-2xl font-bold font-['Poppins',sans-serif] text-[var(--text-primary)]">
+                    <h1 className="text-lg sm:text-2xl font-bold font-['Poppins',sans-serif] text-[var(--text-primary)]">
                         {id ? 'Edit App' : 'New App'}
                     </h1>
                 </div>

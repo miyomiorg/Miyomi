@@ -1,6 +1,5 @@
-import { AlternativeField } from './AlternativeField';
+import { ListingFields, ListingSection } from './ListingFields';
 import { updateMode, updateSource } from '@/utils/extensionTracking';
-import { TagPreview } from '@/components/ListingTags';
 import React, { useState, useEffect } from 'react';
 import { appsApi, guidesApi, groupsApi } from '@/services/api';
 import { AdminFormField, AdminInput, AdminTextarea, AdminSelect, AdminButton, Label } from '@/components/admin/AdminFormElements';
@@ -182,7 +181,7 @@ export function SharedExtensionForm({
     return (
         <div className={`grid grid-cols-1 ${isBasicMode ? 'max-w-3xl mx-auto' : 'lg:grid-cols-3'} gap-8 text-left`}>
             {/* Main Info */}
-            <div className={`${isBasicMode ? 'space-y-6' : 'lg:col-span-2 space-y-6'}`}>
+            <div className={`${isBasicMode ? 'space-y-6' : 'lg:col-span-2 min-w-0 space-y-6'}`}>
                 {/* Source Repository */}
                 <div className="p-6 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] space-y-4">
                     <h3 className="text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
@@ -293,16 +292,10 @@ export function SharedExtensionForm({
                             <AdminTextarea className="h-32" value={form.description} onChange={e => setForm((f: any) => ({ ...f, description: e.target.value }))} placeholder="Detailed description..." />
                         </AdminFormField>
                     )}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <AdminSmartSelect
-                            label="Content Types"
-                            value={form.types || []}
-                            onChange={(val) => setForm((f: any) => ({ ...f, types: val }))}
-                            options={TYPE_OPTIONS}
-                            placeholder="Anime, Manga..."
-                        />
-                        {!isBasicMode && (
-                            <AdminSmartSelect
+                    <ListingFields kind="extension" form={form} setForm={setForm} getDiff={getDiff}
+                        basic={isBasicMode} manage={isAdmin && manageListing} types={TYPE_OPTIONS}
+                        platforms={PLATFORM_OPTIONS} tags={TAG_OPTIONS}
+                        language={<AdminSmartSelect chipsBelow
                                 label="Language"
                                 value={form.language ? form.language.split(',').map((s: string) => s.trim()).filter(Boolean) : []}
                                 onChange={(val) => setForm((f: any) => ({ ...f, language: val.join(', ') }))}
@@ -315,34 +308,11 @@ export function SharedExtensionForm({
                                         <span>{option === 'all' ? 'Multilingual' : option}</span>
                                     </React.Fragment>
                                 )}
-                            />
-                        )}
-                    </div>
-                    {!isBasicMode && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[var(--divider)] mt-2">
-                            {'highlightText' in form && (
-                                <AdminFormField label="Feature highlights (optional, up to 3)">
-                                    <AdminInput maxLength={110} value={form.highlightText || ''}
-                                        placeholder="Offline reading, Tracking, Backups"
-                                        onChange={e => setForm((f: any) => ({ ...f, highlightText: e.target.value }))} />
-                                </AdminFormField>
-                            )}
-                            <AdminFormField label="Development Status" diffValue={getDiff('dev_status')}>
-                                <AdminSelect value={form.dev_status || 'active'} onChange={e => setForm((f: any) => ({ ...f, dev_status: e.target.value }))}>
-                                    <option value="active">Active</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="on_hold">On Hold</option>
-                                    <option value="discontinued">Discontinued</option>
-                                    <option value="archived">Archived</option>
-                                    <option value="abandoned">Abandoned</option>
-                                    <option value="suspended">Suspended</option>
-                                    <option value="dmca">DMCA</option>
-                                    <option value="dead">Dead</option>
-                                </AdminSelect>
-                            </AdminFormField>
+                            />}>
+                        <ListingSection title="Update tracking">
                             {isAdmin && manageListing && (!form.dev_status || form.dev_status === 'active') && (
-                                <AdminFormField label="Update source" className="min-w-0 col-span-full">
-                                    <AdminSelect aria-label="Update source" value={mode} onChange={e => {
+                                <AdminFormField label="Update source" className="min-w-0">
+                                    <AdminSelect className="h-[42px]" aria-label="Update source" value={mode} onChange={e => {
                                         const update_mode = e.target.value;
                                         setForm((f: any) => ({ ...f, metadata: { ...f.metadata, update_mode } }));
                                     }}>
@@ -371,15 +341,11 @@ export function SharedExtensionForm({
                                     </p>
                                 </AdminFormField>
                             )}
-                            {isAdmin && manageListing && (
-                                <AlternativeField kind="extension" ownId={form.id} value={form.metadata?.replacement_id}
-                                    onChange={replacement_id => setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }))} />
-                            )}
-                            <AdminFormField className="min-w-0" label={mode === 'manual' ? 'Reported update date' : 'Reported update date (fallback)'} diffValue={getDiff('last_updated')}>
+                            <AdminFormField className="min-w-0" label={mode === 'manual' ? 'Reported update date' : 'Reported date (fallback)'} diffValue={getDiff('last_updated')}>
                                 <AdminInput className="min-w-0 h-[42px]" aria-label="Reported update date" type="date" value={form.last_updated?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_updated: e.target.value }))} />
                             </AdminFormField>
-                        </div>
-                    )}
+                        </ListingSection>
+                    </ListingFields>
                 </div>
 
                 {!isBasicMode && (
@@ -529,9 +495,9 @@ export function SharedExtensionForm({
                     </div>
 
                     <div className="p-6 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] space-y-4">
-                        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Status & Metadata</h3>
+                        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Publication & stats</h3>
                         {isAdmin && (
-                            <AdminFormField label="Status" diffValue={getDiff('status')}>
+                            <AdminFormField label="Publication status" diffValue={getDiff('status')}>
                                 <AdminSelect value={form.status} onChange={e => setForm((f: any) => ({ ...f, status: e.target.value }))}>
                                     <option value="approved">Approved</option>
                                     <option value="pending">Pending</option>
@@ -551,26 +517,6 @@ export function SharedExtensionForm({
                         )}
                     </div>
 
-                    <div className="p-6 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] space-y-4">
-                        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Metadata</h3>
-                        <AdminSmartSelect
-                            label="Platforms"
-                            value={form.platforms}
-                            onChange={(val) => setForm((f: any) => ({ ...f, platforms: val }))}
-                            options={PLATFORM_OPTIONS}
-                            placeholder="Select platforms..."
-                        />
-                        <div className="pt-2">
-                            <AdminSmartSelect
-                                label="Tags"
-                                value={form.tags}
-                                onChange={(val) => setForm((f: any) => ({ ...f, tags: val }))}
-                                options={TAG_OPTIONS}
-                                placeholder="Add tags..."
-                            />
-                            <TagPreview tags={form.tags} types={form.types} platforms={form.platforms} status={form.dev_status} />
-                        </div>
-                    </div>
                 </div>
             )}
         </div>

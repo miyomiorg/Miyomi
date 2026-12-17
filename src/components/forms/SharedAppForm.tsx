@@ -1,5 +1,4 @@
-import { AlternativeField } from './AlternativeField';
-import { TagPreview } from '@/components/ListingTags';
+import { ListingFields, ListingSection } from './ListingFields';
 import React, { useState, useEffect } from 'react';
 import { guidesApi, groupsApi, extensionsApi } from '@/services/api';
 import { AdminFormField, AdminInput, AdminTextarea, AdminSelect, AdminButton, Label } from '@/components/admin/AdminFormElements';
@@ -164,7 +163,7 @@ export function SharedAppForm({
     return (
         <div className={`grid grid-cols-1 ${isBasicMode ? 'max-w-3xl mx-auto' : 'lg:grid-cols-3'} gap-8 text-left`}>
             {/* Main Info */}
-            <div className={`${isBasicMode ? 'space-y-6' : 'lg:col-span-2 space-y-6'}`}>
+            <div className={`${isBasicMode ? 'space-y-6' : 'lg:col-span-2 min-w-0 space-y-6'}`}>
                 {/* Source Repository */}
                 <div className="p-6 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] space-y-4">
                     <h3 className="text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
@@ -283,57 +282,24 @@ export function SharedAppForm({
                     )}
 
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <AdminSmartSelect
-                            label="Content Types (Category)"
-                            value={form.content_types}
-                            onChange={(val) => setForm((f: any) => ({ ...f, content_types: val }))}
-                            options={CONTENT_TYPE_OPTIONS}
-                            placeholder="Select content types..."
-                        />
-                        {!isBasicMode && (
-                            <div className="grid grid-cols-2 gap-2">
-                                <AdminFormField label="Version" diffValue={getDiff('version')}>
-                                    <AdminInput value={form.version} onChange={e => setForm((f: any) => ({ ...f, version: e.target.value }))} placeholder="1.0.0" />
-                                </AdminFormField>
-                                <AdminFormField label="Last Updated" diffValue={getDiff('last_release_date')}>
-                                    <AdminInput type="date" value={form.last_release_date?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_release_date: e.target.value }))} />
-                                </AdminFormField>
-                            </div>
-                        )}
-                    </div>
-                    {!isBasicMode && (
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-[var(--divider)] mt-2">
+                    <ListingFields kind="app" form={form} setForm={setForm} getDiff={getDiff}
+                        basic={isBasicMode} manage={isAdmin && manageListing} types={CONTENT_TYPE_OPTIONS}
+                        platforms={PLATFORM_OPTIONS} tags={TAG_OPTIONS}>
+                        <ListingSection title="Release & source">
+                            <AdminFormField label="Version" diffValue={getDiff('version')}>
+                                <AdminInput value={form.version} onChange={e => setForm((f: any) => ({ ...f, version: e.target.value }))} placeholder="1.0.0" />
+                            </AdminFormField>
+                            <AdminFormField label="Last Updated" diffValue={getDiff('last_release_date')}>
+                                <AdminInput type="date" value={form.last_release_date?.split('T')[0] || ''} onChange={e => setForm((f: any) => ({ ...f, last_release_date: e.target.value }))} />
+                            </AdminFormField>
                             <AdminFormField label="Fork Of (Parent App)" diffValue={getDiff('fork_of')}>
                                 <AdminInput value={form.fork_of} onChange={e => setForm((f: any) => ({ ...f, fork_of: e.target.value }))} placeholder="e.g. Mihon" />
                             </AdminFormField>
                             <AdminFormField label="Upstream URL" diffValue={getDiff('upstream_url')}>
                                 <AdminInput value={form.upstream_url} onChange={e => setForm((f: any) => ({ ...f, upstream_url: e.target.value }))} placeholder="https://github.com/parent/repo" />
                             </AdminFormField>
-                            {'highlightText' in form && (
-                                <AdminFormField label="Feature highlights (optional, up to 3)">
-                                    <AdminInput maxLength={110} value={form.highlightText || ''}
-                                        placeholder="Offline reading, Tracking, Backups"
-                                        onChange={e => setForm((f: any) => ({ ...f, highlightText: e.target.value }))} />
-                                </AdminFormField>
-                            )}
-                            <AdminFormField label="Development Status" diffValue={getDiff('dev_status')}>
-                                <AdminSelect className="h-[42px]" value={form.dev_status || 'active'} onChange={e => setForm((f: any) => ({ ...f, dev_status: e.target.value }))}>
-                                    <option value="active">Active</option>
-                                    <option value="discontinued">Discontinued</option>
-                                    <option value="archived">Archived</option>
-                                    <option value="abandoned">Abandoned</option>
-                                    <option value="suspended">Suspended</option>
-                                    <option value="dmca">DMCA</option>
-                                    <option value="dead">Dead</option>
-                                </AdminSelect>
-                            </AdminFormField>
-                            {isAdmin && manageListing && (
-                                <AlternativeField kind="app" ownId={form.id} value={form.metadata?.replacement_id}
-                                    onChange={replacement_id => setForm((f: any) => ({ ...f, metadata: { ...f.metadata, replacement_id } }))} />
-                            )}
-                        </div>
-                    )}
+                        </ListingSection>
+                    </ListingFields>
                 </div>
 
                 {!isBasicMode && (
@@ -484,9 +450,9 @@ export function SharedAppForm({
                     </div>
 
                     <div className="p-6 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] space-y-4">
-                        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Status & Metadata</h3>
+                        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Publication & stats</h3>
                         {isAdmin && (
-                            <AdminFormField label="Status" diffValue={getDiff('status')}>
+                            <AdminFormField label="Publication status" diffValue={getDiff('status')}>
                                 <AdminSelect value={form.status} onChange={e => setForm((f: any) => ({ ...f, status: e.target.value }))}>
                                     <option value="approved">Approved</option>
                                     <option value="pending">Pending</option>
@@ -506,26 +472,6 @@ export function SharedAppForm({
                         )}
                     </div>
 
-                    <div className="p-6 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] space-y-4">
-                        <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Discovery</h3>
-                        <AdminSmartSelect
-                            label="Platforms"
-                            value={form.platforms}
-                            onChange={(val) => setForm((f: any) => ({ ...f, platforms: val }))}
-                            options={PLATFORM_OPTIONS}
-                            placeholder="Select platforms..."
-                        />
-                        <div className="pt-2">
-                            <AdminSmartSelect
-                                label="Tags"
-                                value={form.tags}
-                                onChange={(val) => setForm((f: any) => ({ ...f, tags: val }))}
-                                options={TAG_OPTIONS}
-                                placeholder="Add tags..."
-                            />
-                            <TagPreview tags={form.tags} types={form.content_types} platforms={form.platforms} status={form.dev_status} />
-                        </div>
-                    </div>
                 </div>
             )}
         </div>

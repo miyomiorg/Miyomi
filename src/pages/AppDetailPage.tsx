@@ -285,7 +285,7 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
               : <strong>{authorInfo.name}</strong>}</span>
           </div>
         )}
-        {summary && !replacement && !checkingReplacement && <p className="v5-summary"><span className={app.shortDescription?.trim() ? undefined : "line-clamp-3"}>{summary}</span></p>}
+        {summary && <p className="v5-summary"><span className={app.shortDescription?.trim() ? undefined : "line-clamp-3"}>{summary}</span></p>}
         <ListingBadges tags={app.contentTypes} platforms={app.platforms} />
         {checkingReplacement ? <Skeleton className="h-20 w-full max-w-md rounded-xl" /> : replacement ? (
           <ListingAlternative section="software" target={replacement}>{download}</ListingAlternative>
@@ -314,7 +314,7 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
         )}
       </section>
       <CommunityRating type="app" id={app.id} />
-      <ListingAbout name={app.name} description={app.description || (replacement ? summary : undefined)} highlights={app.highlights}
+      <ListingAbout name={app.name} description={app.description} highlights={app.highlights}
         forkOf={app.forkOf?.trim()} upstreamUrl={upstream}
         tags={app.keywords} platforms={app.platforms} types={app.contentTypes} status={app.devStatus} />
 

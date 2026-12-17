@@ -24,6 +24,7 @@ interface AdminSmartSelectProps {
     options: string[];
     placeholder?: string;
     creatable?: boolean;
+    chipsBelow?: boolean;
     renderOption?: (option: string) => React.ReactNode;
 }
 
@@ -34,6 +35,7 @@ export function AdminSmartSelect({
     options = [],
     placeholder = "Select...",
     creatable = true,
+    chipsBelow = false,
     renderOption,
 }: AdminSmartSelectProps) {
     const [open, setOpen] = React.useState(false);
@@ -70,39 +72,44 @@ export function AdminSmartSelect({
     // Combine predefined options with any custom selected values that aren't in options
     // (Though usually we just show selected badges)
 
+    const chips = (
+        <div className="flex flex-wrap gap-2 mb-2 [&>span]:max-w-full [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]">
+            {safeValue.map((item) => (
+                <Badge key={item} variant="secondary" className="pl-2 pr-1 py-1 flex items-center gap-1.5 transition-all hover:bg-[var(--bg-elev-2)]">
+                    {renderOption ? renderOption(item) : item}
+                    <button
+                        type="button"
+                        aria-label={`Remove ${item}`}
+                        onClick={() => handleRemove(item)}
+                        className="hover:bg-[var(--divider)] rounded-full p-0.5 focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+                    >
+                        <X className="w-3 h-3" />
+                    </button>
+                </Badge>
+            ))}
+        </div>
+    );
+
     return (
-        <div className="space-y-2">
+        <div className={chipsBelow ? "min-w-0 space-y-1.5" : "space-y-2"}>
             {label && <Label>{label}</Label>}
-
-            <div className="flex flex-wrap gap-2 mb-2">
-                {safeValue.map((item) => (
-                    <Badge key={item} variant="secondary" className="pl-2 pr-1 py-1 flex items-center gap-1.5 transition-all hover:bg-[var(--bg-elev-2)]">
-                        {renderOption ? renderOption(item) : item}
-                        <button
-                            type="button"
-                            onClick={() => handleRemove(item)}
-                            className="hover:bg-[var(--divider)] rounded-full p-0.5 focus:outline-none"
-                        >
-                            <X className="w-3 h-3" />
-                        </button>
-                    </Badge>
-                ))}
-            </div>
-
+            {!chipsBelow && chips}
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <button
+                        type="button"
+                        aria-label={label || placeholder}
                         role="combobox"
                         aria-expanded={open}
                         className="flex h-10 w-full items-center justify-between rounded-lg border border-[var(--divider)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)] focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        <span className={safeValue.length === 0 ? "text-[var(--text-secondary)]" : ""}>
+                        <span className={cn("truncate", !safeValue.length && "text-[var(--text-secondary)]")}>
                             {placeholder}
                         </span>
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[300px] p-0" align="start">
+                <PopoverContent className="w-[300px] max-w-[calc(100vw-24px)] p-0" collisionPadding={12} align="start">
                     <Command>
                         <CommandInput
                             placeholder="Search or type..."
@@ -149,6 +156,7 @@ export function AdminSmartSelect({
                     </Command>
                 </PopoverContent>
             </Popover>
+            {chipsBelow && safeValue.length > 0 && chips}
         </div>
     );
 }
