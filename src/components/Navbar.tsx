@@ -94,16 +94,12 @@ export function Navbar({
         return;
       }
 
-      if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const key = e.key.toLowerCase();
+      const shortcutS = key === 's' && !e.ctrlKey && !e.metaKey;
+      const shortcutK = location.pathname === '/' && key === 'k' && (e.ctrlKey || e.metaKey);
+      if (!e.defaultPrevented && !e.isComposing && !e.altKey && (shortcutS || (shortcutK && !e.shiftKey))) {
         e.preventDefault();
-        if (location.pathname === '/') {
-          const heroSearchInput = document.getElementById('hero-search-input');
-          if (heroSearchInput) {
-            heroSearchInput.focus();
-          }
-        } else {
-          setSearchModalOpen(true);
-        }
+        setSearchModalOpen(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);

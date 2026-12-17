@@ -149,7 +149,7 @@ function PublicApp() {
           <QuotaRibbon />
           <Suspense fallback={<PageFallback />}>
             <Routes>
-              <Route path="/" element={<HomePage onNavigate={handleNavigate} />} />
+              <Route path="/" element={<HomePage />} />
               <Route path="/software" element={<SoftwarePage onNavigate={handleNavigate} />} />
               <Route path="/software/:appId" element={<AppDetailPageWrapper onNavigate={handleNavigate} />} />
               <Route path="/extensions" element={<ExtensionsPage onNavigate={handleNavigate} />} />
