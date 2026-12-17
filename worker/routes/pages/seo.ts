@@ -299,7 +299,9 @@ async function serveSeoPage(c: Context<AppEnv>, pathname: string, slug: string |
 /** Hono router with all SEO-processed page routes */
 export const seoRouter = new Hono<AppEnv>();
 
-const staticPages = ['', 'software', 'extensions', 'guides', 'blog', 'faq', 'about', 'donate', 'submit', 'privacy'];
+seoRouter.get('/privacy', c => c.redirect('/privacy-policy', 301));
+
+const staticPages = ['', 'software', 'extensions', 'guides', 'blog', 'faq', 'about', 'donate', 'submit', 'privacy-policy'];
 
 for (const p of staticPages) {
   seoRouter.get(p === '' ? '/' : `/${p}`, (c) => serveSeoPage(c, c.req.path, null));

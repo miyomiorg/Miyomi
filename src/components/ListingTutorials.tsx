@@ -15,7 +15,9 @@ export function ListingTutorials({ tutorials }: { tutorials?: readonly AppTutori
   if (!Array.isArray(tutorials)) return null;
   const entries = tutorials.flatMap((item: AppTutorial) => {
     if (!item || typeof item.url !== 'string') return [];
-    const url = linkUrl(item.url);
+    // Older listings still reference this removed guide alongside the install guide.
+    const link = linkUrl(item.url);
+    const url = link === '/guides/alt-repo' ? null : link;
     const standalone = parseYouTubeId(item.url);
     const video = standalone ?? parseYouTubeId(item.videoUrl);
     if (!standalone && !url) return [];

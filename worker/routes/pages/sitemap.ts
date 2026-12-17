@@ -20,7 +20,7 @@ const STATIC_PATHS = [
   '/about',
   '/donate',
   '/submit',
-  '/privacy',
+  '/privacy-policy',
 ];
 
 sitemapRouter.get('/sitemap.xml', async (c) => {

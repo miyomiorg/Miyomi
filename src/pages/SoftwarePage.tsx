@@ -1,3 +1,4 @@
+import { searchText, titleRank } from '../utils/searchRank';
 import React, { useState, useMemo, useEffect, useCallback, useDeferredValue } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { Search, SortDesc, SortAsc } from 'lucide-react';
@@ -103,7 +104,7 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
   const deferredQuery = useDeferredValue(searchQuery);
   // Lower-cased search text built once per data load, not per keystroke × app.
   const searchIndex = useMemo(
-    () => new Map(unifiedApps.map((app: AppData) => [app.id, [app.name, app.description, ...(app.keywords || [])].join(' ').toLowerCase()])),
+    () => new Map(unifiedApps.map((app: AppData) => [app.id, searchText([app.name, app.description, ...(app.keywords || [])].join(' '))])),
     [unifiedApps],
   );
 
@@ -146,7 +147,7 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
   }, [selectedPlatform, selectedContentType, sortBy, view, deferredQuery]);
 
   const filteredAndSortedApps = useMemo(() => {
-    const query = deferredQuery.trim().toLowerCase();
+    const query = searchText(deferredQuery);
     const wantedPlatform = canonicalPlatform(selectedPlatform);
     let filtered = unifiedApps.filter((app: AppData) => {
 
@@ -173,6 +174,10 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
 
 
     filtered.sort((a, b) => {
+      if (query) {
+        const rank = titleRank(a.name, query) - titleRank(b.name, query);
+        if (rank) return rank;
+      }
       const [field, direction] = sortBy.split('-');
       const dir = direction === 'desc' ? -1 : 1;
 

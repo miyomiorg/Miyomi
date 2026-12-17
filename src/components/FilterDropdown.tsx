@@ -40,11 +40,13 @@ export function FilterDropdown({ label, value, options, onChange, placeholder, d
         </label>
       )}
       <button
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center justify-between px-2 sm:px-4 py-2 sm:py-2.5 bg-[var(--bg-surface)] border border-[var(--divider)] rounded-lg sm:rounded-xl text-[var(--text-primary)] hover:border-[var(--brand)] transition-colors font-['Inter',sans-serif] text-xs sm:text-sm min-w-0"
         style={{ fontWeight: 400 }}
       >
         <span className="min-w-0 flex items-center gap-1 sm:gap-2">
+          {label && <span className="sr-only">{label} </span>}
           {displayValue ? displayValue : <span className="truncate">{value || placeholder || 'Select...'}</span>}
         </span>
         <ChevronDown className={`w-3 h-3 sm:w-4 sm:h-4 ml-1 sm:ml-2 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />

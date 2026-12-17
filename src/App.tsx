@@ -14,6 +14,7 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
   useNavigate,
   useParams,
   useLocation,
@@ -160,6 +161,7 @@ function PublicApp() {
               <Route path="/search" element={<SearchPage onNavigate={handleNavigate} />} />
               <Route path="/faq" element={<FAQPage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/privacy" element={<Navigate replace to="/privacy-policy" />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
               <Route path="/contribute" element={<SubmitPage />} />
               <Route path="/donate" element={<DonatePage />} />

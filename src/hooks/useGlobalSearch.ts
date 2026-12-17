@@ -1,3 +1,4 @@
+import { searchText, titleRank } from '../utils/searchRank';
 import { useMemo } from 'react';
 import { useAppMeta } from './useAppMeta';
 import { useBlogPosts } from './useBlogPosts';
@@ -14,7 +15,7 @@ function asTags(value: readonly string[] | string[] | null | undefined): string[
 }
 
 function matchesText(value: unknown, query: string): boolean {
-  return typeof value === 'string' && value.toLowerCase().includes(query);
+  return typeof value === 'string' && searchText(value).includes(query);
 }
 
 function matchesAny(values: readonly string[] | string[] | null | undefined, query: string): boolean {
@@ -22,7 +23,7 @@ function matchesAny(values: readonly string[] | string[] | null | undefined, que
 }
 
 function matchingTags(tags: string[], query: string): string[] {
-  return tags.filter((tag) => tag.toLowerCase().includes(query));
+  return tags.filter((tag) => searchText(tag).includes(query));
 }
 
 /**
@@ -40,7 +41,7 @@ export function useGlobalSearch(query: string, { includeRatings = false } = {}):
   const { posts } = useBlogPosts({ enabled: searching, requirePublished: true });
 
   return useMemo(() => {
-    const normalizedQuery = query.toLowerCase().trim();
+    const normalizedQuery = searchText(query);
     if (!normalizedQuery) return [];
 
     const newResults: SearchResult[] = [];
@@ -125,6 +126,6 @@ export function useGlobalSearch(query: string, { includeRatings = false } = {}):
       }
     });
 
-    return newResults;
+    return newResults.sort((a, b) => titleRank(a.name, normalizedQuery) - titleRank(b.name, normalizedQuery));
   }, [query, apps, extensions, categories, posts]);
 }

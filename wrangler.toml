@@ -38,7 +38,7 @@ run_worker_first = [
   "/extensions", "/extensions/*",
   "/guides", "/guides/*",
   "/blog", "/blog/*",
-  "/faq", "/about", "/donate", "/submit", "/privacy",
+  "/faq", "/about", "/donate", "/submit", "/privacy", "/privacy-policy",
 ]
 
 # ── D1 — serverless SQLite ─────────────────────────────────────────
