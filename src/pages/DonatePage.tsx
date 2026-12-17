@@ -422,8 +422,8 @@ export function DonatePage() {
               Keep Miyomi <em>free.</em>
             </h1>
             <p className={styles.introDescription}>
-              Found an app you love or a guide that saved you time? Your donation helps keep
-              Miyomi online, its listings up to date, and its library free for everyone.
+              We’re a small team building Miyomi because we believe finding apps,
+              extensions and guides should be easy and free for everyone.
             </p>
             {!showGoal && donateAction}
           </div>
@@ -483,7 +483,7 @@ export function DonatePage() {
             <RunningCosts items={transparencyItems} />
             {hasWhereFundsGo && (
               <section className={styles.uses} aria-labelledby="fund-allocation-title">
-                <h3 id="fund-allocation-title" className={styles.eyebrow}>What donations pay for</h3>
+                <h3 id="fund-allocation-title" className={styles.eyebrow}>What your contribution makes possible</h3>
                 <ul>
                   {whereFundsGoItems.map((item, i) => (
                     <li key={i}>
@@ -492,7 +492,7 @@ export function DonatePage() {
                     </li>
                   ))}
                 </ul>
-                <p className={styles.fundNote}>Miyomi pays no salaries and takes no profit.</p>
+                <p className={styles.fundNote}>Miyomi pays no salaries and takes no profit. Your contributions help cover the resources we use to run and improve the project.</p>
               </section>
             )}
           </div>
@@ -591,7 +591,7 @@ export function DonatePage() {
             </details>
             <details>
               <summary>What does my donation pay for?</summary>
-              <p>Donations help cover hosting, backend services, and the work of keeping listings and guides current. <a href="#transparency">See the cost breakdown</a>.</p>
+              <p>Donations help cover hosting, storage and the tools we use to improve Miyomi and keep listings and guides current. <a href="#transparency">See the cost breakdown</a>.</p>
             </details>
             <details>
               <summary>What payment options are available?</summary>
