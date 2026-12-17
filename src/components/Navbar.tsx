@@ -251,10 +251,10 @@ export function Navbar({
             </button>
 
             {/* Center Section: Segmented Navigation (Desktop Only) */}
-            <div className="hidden lg:flex items-center gap-1 rounded-full p-1">
+            <div className="hidden md:flex items-center gap-1 rounded-full p-1">
               <button
                 onClick={() => handleClick('/software')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full ${isActive('/software') ? 'bg-[var(--bg-surface)] text-[var(--brand)] shadow-sm font-medium' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
+                className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full ${isActive('/software') ? 'bg-[var(--bg-surface)] text-[var(--brand)] shadow-sm font-medium' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
               >
                 {/* <LayoutGrid className="w-4 h-4" /> */}
                 <span>Software</span>
@@ -262,7 +262,7 @@ export function Navbar({
 
               <button
                 onClick={() => handleClick('/extensions')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full ${isActive('/extensions') ? 'bg-[var(--bg-surface)] text-[var(--brand)] shadow-sm font-medium' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
+                className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full ${isActive('/extensions') ? 'bg-[var(--bg-surface)] text-[var(--brand)] shadow-sm font-medium' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
               >
                 {/* <Puzzle className="w-4 h-4" /> */}
                 <span>Extensions</span>
@@ -272,10 +272,10 @@ export function Navbar({
               <DropdownMenu open={pagesDropdownOpen} onOpenChange={setPagesDropdownOpen}>
                 <DropdownMenuTrigger asChild>
                   <button
-                    onPointerDown={(event) => event.preventDefault()}
+                    onPointerDown={(event) => { if (event.pointerType === 'mouse') event.preventDefault(); }}
                     onMouseEnter={() => openDropdown('pages')}
                     onMouseLeave={() => scheduleDropdownClose('pages')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full outline-none ${pagesDropdownOpen ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full focus-visible:outline-2 focus-visible:outline-[var(--brand)] ${pagesDropdownOpen ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
                   >
                     {/* <FileText className="w-4 h-4" /> */}
                     <span>Pages</span>
@@ -294,7 +294,7 @@ export function Navbar({
 
               <button
                 onClick={() => handleClick('/contribute')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full ${isActive('/contribute') ? 'bg-[var(--bg-surface)] text-[var(--brand)] shadow-sm font-medium' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
+                className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full ${isActive('/contribute') ? 'bg-[var(--bg-surface)] text-[var(--brand)] shadow-sm font-medium' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]'}`}
               >
                 {/* <Users className="w-4 h-4" /> */}
                 <span>Contribute</span>
@@ -302,7 +302,7 @@ export function Navbar({
 
               <button
                 onClick={() => setIsFeedbackOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]"
+                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 text-sm font-['Inter',sans-serif] transition-all rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elev-2)]"
               >
                 {/* <MessageSquare className="w-4 h-4" /> */}
                 <span>Feedback</span>
