@@ -151,6 +151,33 @@ try {
   });
 
   console.log('\n== Headers / CORS / CSRF / limits ==');
+  await check('public HTTP pages upgrade to the same HTTPS path and query', async () => {
+    for (const path of ['/', '/admin', '/admin/login', '/search?q=manga%20reader', '/api/counts']) {
+      const res = await app.request('http://miyomi.test' + path, {}, env);
+      assert.equal(res.status, 308);
+      assert.equal(res.headers.get('Location'), env.SITE_URL + path);
+    }
+    const local = await app.request('http://localhost:8787/admin', {}, env);
+    assert.equal(local.status, 200);
+    assert.equal((await request('/admin')).status, 200);
+  });
+  await check('HTTP writes are refused without redirecting or replaying the body', async () => {
+    const res = await app.request('http://miyomi.test/api/feedback', { method: 'POST' }, env);
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.get('Location'), null);
+    assert.equal(res.headers.get('Cache-Control'), 'no-store');
+  });
+  await check('write admission requires a working rate limiter', async () => {
+    const unavailable = { ...env, DB: {
+      prepare() { throw new Error('Disposable storage is offline'); },
+    } as unknown as D1Database };
+    for (const path of ['/api/admin/auth/login', '/api/feedback']) {
+      const res = await app.request('https://miyomi.test' + path, { method: 'POST' }, unavailable);
+      assert.equal(res.status, 503);
+      assert.equal(res.headers.get('Retry-After'), '60');
+      assert.doesNotMatch(await res.text(), /Disposable storage/);
+    }
+  });
   await check('security headers on API responses', async () => {
     const res = await request('/api/apps');
     assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');

@@ -2,7 +2,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
-import { csrfGuard, isTrustedOrigin, securityHeaders } from './lib/security.ts';
+import { csrfGuard, isTrustedOrigin, requireSiteHttps, securityHeaders } from './lib/security.ts';
 import type { Bindings } from './env';
 import type { AppEnv } from './lib/http.ts';
 import { apiRouter } from './routes/index.ts';
@@ -30,6 +30,7 @@ export const app = new Hono<AppEnv>();
 
 // ── Security headers (all responses) ────────────────────────────────
 app.use('*', securityHeaders);
+app.use('*', requireSiteHttps);
 
 // ── CORS ────────────────────────────────────────────────────────────
 // Public API: open to any origin (read-only directory data, no credentials).

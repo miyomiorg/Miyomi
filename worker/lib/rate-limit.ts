@@ -11,7 +11,7 @@ import { rateLimits } from '../db/schema.ts';
  * Key: (ip, endpoint, windowStart). windowStart is the top of the
  * current window so the key is stable within it.
  *
- * Fails OPEN on database errors — availability wins over throttling.
+ * Read-only checks may continue during a limiter outage. Writes require admission.
  */
 export function rateLimit(windowSec: number, max: number): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
@@ -20,9 +20,12 @@ export function rateLimit(windowSec: number, max: number): MiddlewareHandler<App
       if (!admitted) {
         return fail(c, 429, 'Too many requests. Please try again later.');
       }
-    } catch (error) {
-      // Fail open; log for observability.
-      console.error('[rate-limit] error (failing open):', error);
+    } catch {
+      console.error('[rate-limit] storage unavailable');
+      if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+        c.header('Retry-After', '60');
+        return fail(c, 503, 'Temporarily unavailable. Please try again later.');
+      }
     }
     await next();
   };

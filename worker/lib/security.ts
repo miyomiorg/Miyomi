@@ -57,6 +57,19 @@ export const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.res = res;
 };
 
+/** Require HTTPS on the configured public origin without redirecting local development. */
+export const requireSiteHttps: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (!c.req.url.startsWith('http:') || !c.env.SITE_URL) return next();
+  const url = new URL(c.req.url);
+  url.protocol = 'https:';
+  if (url.origin !== new URL(c.env.SITE_URL).origin) return next();
+
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') return c.redirect(url.href, 308);
+  // Never replay a request body across schemes.
+  c.header('Cache-Control', 'no-store');
+  return fail(c, 403, 'HTTPS required');
+};
+
 /** Origins allowed to call the admin API from a browser. */
 export function isTrustedOrigin(origin: string, c: Context<AppEnv>): boolean {
   if (origin === new URL(c.req.url).origin) return true;
