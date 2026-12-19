@@ -14,7 +14,7 @@ function Summary({ counts }: Pick<Rating, 'counts'>) {
 
   return <>
     <div className="cr-line">
-      <h2>Community rating</h2>
+      <h2>Community Rating</h2>
       {total >= 10 && <strong data-tone={verdict}>{labels[verdict]}</strong>}
     </div>
     {total === 0 ? <p className="cr-empty">No ratings yet</p> : (
@@ -59,7 +59,7 @@ function RatingPanel({ type, id }: RatingTarget) {
 
   if (!rating) return (
     <section className="community-rating">
-      <h2>Community rating</h2>
+      <h2>Community Rating</h2>
       <div role="status" className="cr-line">
         {failed ? <>Couldn’t load ratings.
           <button type="button" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</button>

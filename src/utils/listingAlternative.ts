@@ -1,7 +1,7 @@
 // DMCA is the catalogue's existing status for takedowns such as Tachiyomi.
-// Temporary holds and suspensions are not retirements.
+// On-hold listings keep their selection hidden.
 export function canSuggestAlternative(status: unknown) {
-  return typeof status === 'string' && ['discontinued', 'archived', 'abandoned', 'dead', 'dmca'].includes(status);
+  return typeof status === 'string' && ['suspended', 'discontinued', 'archived', 'abandoned', 'dead', 'dmca'].includes(status);
 }
 
 export function alternativeId(status: unknown, ownId: string | undefined, value: unknown) {

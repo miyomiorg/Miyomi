@@ -65,7 +65,7 @@ export function AlternativeField({ kind, ownId, value, onChange }: Props) {
         </PopoverContent>
       </Popover>
       <p className="text-xs text-[var(--text-secondary)]">
-        {selected ? 'Shown only when retired.' : 'Optional. Choose an active ' + kind + '.'}
+        {selected ? 'Shown only when suspended or retired.' : 'Optional. Choose an active ' + kind + '.'}
       </p>
     </AdminFormField>
   );

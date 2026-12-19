@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import { createServer } from 'vite';
 import { totpCode } from '../worker/lib/totp.ts';
 import { contentPayload } from '../src/services/api/contentPayload.ts';
+import { alternativeId } from '../src/utils/listingAlternative.ts';
 
 // Exercise the real frontend adapter against local Worker/D1, with disposable rows.
 const base = process.env.WORKER_URL || 'http://127.0.0.1:8787';
@@ -80,12 +81,15 @@ try {
     for (const invalid of [id, crypto.randomUUID()]) {
       await assert.rejects(http.put(path, { metadata: { ...metadata, replacement_id: invalid } }), { status: 400 });
     }
-    for (const status of ['discontinued', 'active', 'archived', 'active']) {
+    for (const status of ['suspended', 'active', 'discontinued', 'archived', 'active']) {
       const saved = (await http.get(path)).metadata;
       await http.put(path, { metadata: { ...saved, dev_status: status } });
       const reopened = await http.get(path);
       assert.equal(reopened.metadata.dev_status, status);
       assert.equal(reopened.metadata.replacement_id, target.id);
+      const { metadata: visible } = await http.get(publicPath);
+      assert.equal(alternativeId(visible.dev_status, id, visible.replacement_id),
+        status === 'active' ? undefined : target.id, `${kind}: alternative visibility for ${status}`);
     }
     delete metadata.replacement_id;
     await http.put(path, { metadata });
