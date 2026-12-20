@@ -1,6 +1,9 @@
-import { useDataCache } from './useDataCache';
+import { cachedList } from './useDataCache';
 import { blogApi } from '@/services/api';
-import type { BlogPostSummary } from '../types/data';
+
+export const blogList = cachedList('blog_list', blogApi.list, {
+  ttl: 60_000, staleTtl: 5 * 60_000, refreshOnExpiry: true,
+});
 
 interface UseBlogPostsOptions {
   category?: string;
@@ -14,10 +17,7 @@ interface UseBlogPostsOptions {
 export function useBlogPosts(options: UseBlogPostsOptions = {}) {
   // Filters operate on the same public list; changing categories or mounting
   // related-post cards should not download the entire list again.
-  const { data, loading, error, refetch } = useDataCache<BlogPostSummary[]>(
-    'blog_list', blogApi.list,
-    { ttl: 60_000, staleTtl: 5 * 60_000, refreshOnExpiry: true, enabled: options.enabled },
-  );
+  const { data, loading, error, refetch } = blogList.useList(options.enabled);
   let posts = data || [];
   if (options.category && options.category !== 'All') posts = posts.filter(p => p.category === options.category);
   if (options.tag) posts = posts.filter(p => (p.tags || []).includes(options.tag!));

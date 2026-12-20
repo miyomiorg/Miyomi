@@ -1,4 +1,5 @@
 import { BookOpen, ChevronRight, Newspaper, Puzzle, Search, Smartphone, Youtube } from 'lucide-react';
+import { blogIntent } from '../lib/lazyPage';
 import { Link } from 'react-router-dom';
 import { DiscordIcon } from '../components/DiscordIcon';
 import { TelegramIcon } from '../components/TelegramIcon';
@@ -64,6 +65,7 @@ export function HomePage() {
           <Link
             key={path}
             to={path}
+            {...(path === '/blog' ? blogIntent : {})}
             className="group flex min-h-20 items-center gap-3 border-b border-[var(--divider)] px-1 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] md:min-h-28 md:gap-4 md:px-3 md:[&:nth-last-child(-n+2)]:border-b-0"
           >
             <Icon className="size-6 shrink-0 text-[var(--brand)] md:size-8" strokeWidth={1.8} aria-hidden="true" />

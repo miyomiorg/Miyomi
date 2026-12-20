@@ -1,10 +1,11 @@
 import { useListingScores, type DirectoryOptions } from './useListingScores';
-import { useDataCache } from './useDataCache';
+import { cachedList } from './useDataCache';
 import { extensionsApi } from '@/services/api';
 import type { ExtensionData } from '../types/data';
 
-export function useExtensions(options: DirectoryOptions = {}): { extensions: ExtensionData[]; loading: boolean } {
-  const fetchExtensions = async (): Promise<ExtensionData[]> => {
+export const extensionList = cachedList(
+  'extensions_list_v3',
+  async (): Promise<ExtensionData[]> => {
     const data = await extensionsApi.list();
 
     return (data || []).map((ext: any) => ({
@@ -52,13 +53,12 @@ export function useExtensions(options: DirectoryOptions = {}): { extensions: Ext
       createdAt: ext.created_at || undefined,
       devStatus: (ext.metadata as any)?.dev_status || undefined
     }));
-  };
+  },
+  { ttl: 10 * 60_000 },
+);
 
-  const { data: extensions, loading } = useDataCache<ExtensionData[]>(
-    'extensions_list_v3',
-    fetchExtensions,
-    { ttl: 1000 * 60 * 10, enabled: options.enabled } // 10 minutes fresh
-  );
+export function useExtensions(options: DirectoryOptions = {}): { extensions: ExtensionData[]; loading: boolean } {
+  const { data: extensions, loading } = extensionList.useList(options.enabled);
 
   const listings = useListingScores('extension', extensions, options);
   return { extensions: listings, loading };

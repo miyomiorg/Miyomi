@@ -14,6 +14,36 @@ interface CacheOptions<T> {
 // Share simultaneous mounts (including StrictMode's effect replay).
 const pending = new Map<string, Promise<unknown>>();
 
+function loadShared<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const revision = CacheManager.revision;
+    const pendingKey = `${revision}:${key}`;
+    let task = pending.get(pendingKey) as Promise<T> | undefined;
+    if (!task) {
+        task = Promise.resolve().then(load).then(data => {
+            // Refresh the timestamp even when the response is unchanged.
+            if (revision === CacheManager.revision) CacheManager.set(key, data);
+            return data;
+        }).finally(() => pending.delete(pendingKey));
+        pending.set(pendingKey, task);
+    }
+    return task;
+}
+
+// Start the same request as the hook while its route chunk is in flight.
+// A failed preload must never trigger the lazy chunk reload recovery.
+export function cachedList<T>(key: string, load: () => Promise<T>, options: CacheOptions<T>) {
+    return {
+        preload() {
+            if (CacheManager.get(key, options.ttl, options.staleTtl) === null) {
+                void loadShared(key, load).catch(() => { /* The mounted hook handles retry and errors. */ });
+            }
+        },
+        useList(enabled?: boolean) {
+            return useDataCache(key, load, { ...options, enabled });
+        },
+    };
+}
+
 export function useDataCache<T>(key: string, fetcher: () => Promise<T>, options: CacheOptions<T> = {}) {
     const { ttl, staleTtl, refreshOnExpiry = false, enabled = true } = options;
     const fetcherRef = useRef(fetcher);
@@ -28,19 +58,7 @@ export function useDataCache<T>(key: string, fetcher: () => Promise<T>, options:
         const current = ++generation.current;
         setState(s => ({ key, data: s.key === key ? s.data : null, loading: s.key !== key || s.data === null, error: null }));
         try {
-            const revision = CacheManager.revision;
-            const pendingKey = `${revision}:${key}`;
-            let task = pending.get(pendingKey) as Promise<T> | undefined;
-            if (!task) {
-                const load = fetcherRef.current;
-                task = Promise.resolve().then(load).then(data => {
-                    // Refresh the timestamp even when the response is unchanged.
-                    if (revision === CacheManager.revision) CacheManager.set(key, data);
-                    return data;
-                }).finally(() => pending.delete(pendingKey));
-                pending.set(pendingKey, task);
-            }
-            const data = await task;
+            const data = await loadShared(key, fetcherRef.current);
             if (current === generation.current) setState({ key, data, loading: false, error: null });
         } catch (err) {
             if (current === generation.current) {

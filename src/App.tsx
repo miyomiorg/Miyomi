@@ -8,7 +8,11 @@ import { Footer } from "./components/Footer";
 import { NoticeBanner } from "./components/NoticeBanner";
 import { QuotaRibbon } from "./components/QuotaRibbon";
 import { HomePage } from "./pages/HomePage";
-import { lazyPage, prefetchWhenIdle } from "./lib/lazyPage";
+import { appList } from "./hooks/useAppMeta";
+import { extensionList } from "./hooks/useExtensions";
+import { guideList } from "./hooks/useGuideCategories";
+import { blogList } from "./hooks/useBlogPosts";
+import { lazyPage, loadBlog, prefetchWhenIdle } from "./lib/lazyPage";
 import { LazyMotion } from "motion/react";
 import {
   BrowserRouter,
@@ -28,15 +32,18 @@ const loadGuides = () => import("./pages/GuidesPage");
 const loadAppDetail = () => import("./pages/AppDetailPage");
 const loadExtensionDetail = () => import("./pages/ExtensionDetailPage");
 
-const SoftwarePage = lazyPage(loadSoftware, "SoftwarePage");
-const ExtensionsPage = lazyPage(loadExtensions, "ExtensionsPage");
-const GuidesPage = lazyPage(loadGuides, "GuidesPage");
+const SoftwarePage = lazyPage(loadSoftware, "SoftwarePage", appList.preload);
+const ExtensionsPage = lazyPage(loadExtensions, "ExtensionsPage", () => {
+  extensionList.preload();
+  appList.preload(); // The compatibility filter uses both lists.
+});
+const GuidesPage = lazyPage(loadGuides, "GuidesPage", guideList.preload);
 const AppDetailPage = lazyPage(loadAppDetail, "AppDetailPage");
 const ExtensionDetailPage = lazyPage(loadExtensionDetail, "ExtensionDetailPage");
 const GuideDetailPage = lazyPage(() => import("./pages/GuideDetailPage"), "GuideDetailPage");
 const FAQPage = lazyPage(() => import("./pages/FAQPage"), "FAQPage");
 const AboutPage = lazyPage(() => import("./pages/AboutPage"), "AboutPage");
-const BlogPage = lazyPage(() => import("./pages/BlogPage"), "BlogPage");
+const BlogPage = lazyPage(loadBlog, "BlogPage", blogList.preload);
 const BlogDetailPage = lazyPage(() => import("./pages/BlogDetailPage"), "BlogDetailPage");
 const NotFoundPage = lazyPage(() => import("./pages/NotFoundPage"), "NotFoundPage");
 const SearchPage = lazyPage(() => import("./pages/SearchPage"), "SearchPage");

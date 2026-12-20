@@ -221,6 +221,7 @@ export function BlogPage({ onNavigate }: { onNavigate: (path: string) => void })
                                             <div className="md:w-[45%] aspect-video md:aspect-auto relative overflow-hidden bg-[var(--bg-elev-1)]">
                                                 <img
                                                     src={pinnedPost.thumbnail_url}
+                                                    decoding="async"
                                                     alt={pinnedPost.thumbnail_alt || pinnedPost.title}
                                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                                                 />

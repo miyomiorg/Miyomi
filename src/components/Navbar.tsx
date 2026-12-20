@@ -1,5 +1,7 @@
 "use client";
 
+import { blogIntent } from '../lib/lazyPage';
+
 import { X, ChevronDown, Github, Instagram, Youtube, Facebook, Plus, Search, Menu, Heart, HelpCircle, Info, ArrowUpCircle, MessageSquare, LayoutGrid, Puzzle, FileText, Users } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { FeedbackPanel } from './FeedbackPanel';
@@ -199,6 +201,7 @@ export function Navbar({
   const renderDropdownItem = (item: { label: string; path: string; className?: string }) => (
     <DropdownMenuItem
       key={item.path}
+      {...(item.path === '/blog' ? blogIntent : {})}
       onClick={() => handleClick(item.path)}
       className={`cursor-pointer ${isActive(item.path)
         ? 'text-[var(--brand)] bg-[var(--chip-bg)]'
@@ -426,6 +429,7 @@ export function Navbar({
           <div className="space-y-1">
             {/* Blog Link */}
             <button
+              {...blogIntent}
               onClick={() => handleClick('/blog')}
               className={`w-full flex items-center gap-3 py-3 px-4 rounded-xl transition-all text-left ${isActive('/blog')
                 ? 'text-[var(--brand)] bg-[var(--chip-bg)] font-semibold'

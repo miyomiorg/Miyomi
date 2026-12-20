@@ -49,6 +49,7 @@ export function BlogCard({ post, matchedTags, onClick }: BlogCardProps) {
                             alt={post.thumbnail_alt || post.title}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             loading="lazy"
+                            decoding="async"
                         />
                     ) : (
                         <div className="w-full h-full bg-gradient-to-br from-[var(--bg-elev-1)] to-[var(--bg-elev-2)] flex items-center justify-center">

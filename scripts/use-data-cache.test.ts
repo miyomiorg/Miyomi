@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, createElement, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { useDataCache } from '../src/hooks/useDataCache';
+import { cachedList, useDataCache } from '../src/hooks/useDataCache';
 import { CacheManager } from '../src/utils/cache';
 
 let root: Root;
@@ -24,6 +24,40 @@ afterEach(async () => {
   container.remove();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+it('shares the route preload with mounted consumers and skips a fresh cache', async () => {
+  let finish!: (value: string) => void;
+  const load = vi.fn(() => new Promise<string>(resolve => { finish = resolve; }));
+  const list = cachedList('directory', load, { ttl: 60_000 });
+  function Directory() {
+    return createElement('span', null, list.useList().data);
+  }
+  list.preload();
+  await Promise.resolve();
+  expect(load).toHaveBeenCalledTimes(1);
+  await act(async () => root.render(createElement(Directory)));
+  await act(async () => finish('ready'));
+  expect(container.textContent).toBe('ready');
+  list.preload();
+  await Promise.resolve();
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+it('discards an invalidated preload and retries a failed one on navigation', async () => {
+  let finish!: (value: string) => void;
+  const load = vi.fn().mockImplementationOnce(() => new Promise<string>(r => { finish = r; }))
+    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('current');
+  const list = cachedList('directory', load, { ttl: 60_000 });
+  list.preload();
+  await Promise.resolve();
+  CacheManager.invalidate();
+  await act(async () => finish('obsolete'));
+  expect(CacheManager.get('directory')).toBeNull();
+  await act(async () => list.preload());
+  await act(async () => root.render(createElement(Probe, { cacheKey: 'directory', load })));
+  expect(container.textContent).toBe('current');
+  expect(load).toHaveBeenCalledTimes(3);
 });
 
 it('refreshes mounted detail data at expiry and on focus without a loading flash', async () => {
