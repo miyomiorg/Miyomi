@@ -1,26 +1,17 @@
 import { alternativeId } from '@/utils/listingAlternative';
 import { useDataCache } from './useDataCache';
-import { extensionsApi } from '@/services/api';
-import { ApiError } from '@/services/api/http';
+import { extensionSource, DETAIL_TTL, type ListingMetadata } from './listingSource';
 import type { ExtensionData } from '../types/data';
 
-export function useExtension(extensionId?: string): { extension: ExtensionData | null; loading: boolean } {
-  const fetchExtension = async (): Promise<ExtensionData | null> => {
-    if (!extensionId) return null;
+export function useExtension(extensionId?: string, { preview = false } = {}): { extension: ExtensionData | null; loading: boolean } {
+  function normalize(data: Awaited<ReturnType<typeof extensionSource.get>>): ExtensionData | null {
+    if (!data) return null;
 
-    let data;
-    try {
-      data = await extensionsApi.get(extensionId);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return null;
-      throw err;
-    }
-
-    const meta = data.metadata as any;
+    const meta = data.metadata as ListingMetadata | null;
     return {
       id: data.id,
       replacementId: alternativeId(meta?.dev_status, data.id, meta?.replacement_id),
-      highlights: data.metadata?.highlights,
+      highlights: meta?.highlights,
       author: data.author || undefined,
       platforms: data.platforms || [],
       seoTitle: data.seo_title,
@@ -51,7 +42,7 @@ export function useExtension(extensionId?: string): { extension: ExtensionData |
         if (meta?.install_urls && Array.isArray(meta.install_urls) && meta.install_urls.length > 0) {
           return meta.install_urls;
         }
-        const legacy: any[] = [];
+        const legacy: NonNullable<ExtensionData['installUrls']> = [];
         if (data.auto_url) legacy.push({ label: 'Auto Install', url: data.auto_url, type: 'auto' });
         if (data.manual_url) legacy.push({ label: 'Copy URL', url: data.manual_url, type: 'copy' });
         return legacy;
@@ -64,13 +55,18 @@ export function useExtension(extensionId?: string): { extension: ExtensionData |
       likes: data.likes_count || 0,
       devStatus: meta?.dev_status || undefined,
     };
-  };
+  }
 
   const { data: extension, loading } = useDataCache<ExtensionData | null>(
     `extension_details_${extensionId}`,
-    fetchExtension,
-    { ttl: 60_000, refreshOnExpiry: true, enabled: !!extensionId },
+    async () => normalize(extensionId ? await extensionSource.get(extensionId) : null),
+    { ttl: DETAIL_TTL, refreshOnExpiry: true, enabled: !!extensionId },
   );
 
+  // A preview never enters the detail cache or survives a failed check.
+  if (loading && preview && extensionId) {
+    const row = extensionSource.preview(extensionId);
+    if (row) return { extension: normalize(row), loading: false };
+  }
   return { extension, loading };
 }

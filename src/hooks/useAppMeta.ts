@@ -1,12 +1,12 @@
 import { useListingScores, type DirectoryOptions } from './useListingScores';
 import { cachedList } from './useDataCache';
-import { appsApi } from '@/services/api';
+import { appSource } from './listingSource';
 import type { AppData } from '../types/data';
 
 export const appList = cachedList(
   'apps_list_meta',
   async (): Promise<AppData[]> => {
-    const data = await appsApi.list();
+    const data = await appSource.list();
 
     return (data || []).map((app: any) => ({
       id: app.id,

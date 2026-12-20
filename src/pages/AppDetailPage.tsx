@@ -12,7 +12,6 @@ import { ListingAbout } from '../components/ListingAbout';
 import { ListingBadges } from '../components/ListingBadges';
 import '../styles/detail-v5.css';
 import { Download, Globe } from 'lucide-react';
-import { m as motion } from "motion/react";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ExtensionGridCard } from '../components/ExtensionGridCard';
 import { Skeleton } from '../components/ui/skeleton';
@@ -36,11 +35,12 @@ import { EntryNotice } from '../components/EntryNotice';
 
 interface AppDetailPageProps {
   appId: string;
+  detail: ReturnType<typeof useApp>;
   onNavigate?: (path: string) => void;
 }
 
-export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
-  const { app, loading: appLoading } = useApp(appId);
+export function AppDetailPage({ appId, detail, onNavigate }: AppDetailPageProps) {
+  const { app, loading: appLoading } = detail;
   const { app: target, loading: checkingReplacement } = useApp(app?.replacementId);
   const replacement = activeAlternative(app?.replacementId, target);
   useDetailTitle('software', appLoading, app?.name, app?.seoTitle);
@@ -244,23 +244,14 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
     : app.upstreamUrl?.replace(/^https?:\/\/miyomi\.pages\.dev(\/software\/)/i, '$1');
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="v5-detail max-w-7xl mx-auto"
-    >
+    <div className="v5-detail max-w-7xl mx-auto">
       <ReportModal isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} targetType="app" targetId={app.id} targetName={app.name} pageUrl={window.location.href} />
 
       {/* Top Bar (Back Button + Actions) */}
       <div className="flex flex-wrap items-center justify-between mb-3 sm:mb-6">
-        <BackButton onClick={handleBackClick} />
+        <BackButton instant onClick={handleBackClick} />
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2 }}
-        >
+        <div>
           <DetailActions
             targetType="app"
             targetId={app.id}
@@ -268,7 +259,7 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
             onReportClick={() => setIsReportOpen(true)}
             onShareClick={() => handleShare(app.name, window.location.href)}
           />
-        </motion.div>
+        </div>
       </div>
 
       <EntryNotice text={app.moderatorNote} severity={app.noteSeverity} sticky={app.noticeSticky} entryKey={`app:${app.id}`} />
@@ -367,6 +358,6 @@ export function AppDetailPage({ appId, onNavigate }: AppDetailPageProps) {
 
 
       <ListingTutorials tutorials={app.tutorials} />
-    </motion.div>
+    </div>
   );
 }

@@ -9,7 +9,6 @@ import { ListingAbout } from '../components/ListingAbout';
 import { ListingBadges } from '../components/ListingBadges';
 import { Download, Copy, Globe, Clock, ChevronDown, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
-import { m as motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppGridCard } from '../components/AppGridCard';
 import { CommunityRating } from '../components/CommunityRating';
@@ -35,6 +34,7 @@ import { ListingTutorials } from '../components/ListingTutorials';
 
 interface ExtensionDetailPageProps {
   extensionId: string;
+  detail: ReturnType<typeof useExtension>;
   onNavigate?: (path: string) => void;
 }
 
@@ -79,8 +79,8 @@ function ExtensionMeta({ extension }: { extension: ExtensionData }) {
   );
 }
 
-export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetailPageProps) {
-  const { extension, loading: extensionLoading } = useExtension(extensionId);
+export function ExtensionDetailPage({ extensionId, detail, onNavigate }: ExtensionDetailPageProps) {
+  const { extension, loading: extensionLoading } = detail;
   const discontinued = extension?.devStatus === 'discontinued';
   const { extension: target, loading: checkingReplacement } = useExtension(extension?.replacementId);
   const replacement = activeAlternative(extension?.replacementId, target);
@@ -248,23 +248,14 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
   );
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="v5-detail max-w-7xl mx-auto"
-    >
+    <div className="v5-detail max-w-7xl mx-auto">
       <ReportModal isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} targetType="extension" targetId={extension.id} targetName={extension.name} pageUrl={window.location.href} />
 
       {/* Top Bar (Back Button + Actions) */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3 sm:mb-6">
-        <BackButton onClick={handleBackClick} />
+        <BackButton instant onClick={handleBackClick} />
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2 }}
-        >
+        <div>
           <DetailActions
             targetType="extensions"
             targetId={extension.id}
@@ -272,7 +263,7 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
             onReportClick={() => setIsReportOpen(true)}
             onShareClick={() => handleShare(extension.name, window.location.href)}
           />
-        </motion.div>
+        </div>
       </div>
 
       <EntryNotice text={extension.moderatorNote} severity={extension.noteSeverity} sticky={extension.noticeSticky} entryKey={`extension:${extension.id}`} />
@@ -431,6 +422,6 @@ export function ExtensionDetailPage({ extensionId, onNavigate }: ExtensionDetail
           </div>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

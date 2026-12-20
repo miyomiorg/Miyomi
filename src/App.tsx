@@ -8,6 +8,8 @@ import { Footer } from "./components/Footer";
 import { NoticeBanner } from "./components/NoticeBanner";
 import { QuotaRibbon } from "./components/QuotaRibbon";
 import { HomePage } from "./pages/HomePage";
+import { useApp } from "./hooks/useApp";
+import { useExtension } from "./hooks/useExtension";
 import { appList } from "./hooks/useAppMeta";
 import { extensionList } from "./hooks/useExtensions";
 import { guideList } from "./hooks/useGuideCategories";
@@ -64,19 +66,19 @@ function PageFallback() {
   );
 }
 
+// Start each detail read above its lazy boundary so direct visits can
+// download the route and its data in parallel.
 function AppDetailPageWrapper({
   onNavigate,
 }: {
   onNavigate: (path: string) => void;
 }) {
   const { appId } = useParams<{ appId: string }>();
+  const detail = useApp(appId, { preview: true });
   return (
-    <React.Fragment key={appId}>
-      <AppDetailPage
-        appId={appId || ""}
-        onNavigate={onNavigate}
-      />
-    </React.Fragment>
+    <Suspense fallback={<PageFallback />}>
+      <AppDetailPage appId={appId || ""} detail={detail} onNavigate={onNavigate} />
+    </Suspense>
   );
 }
 
@@ -86,13 +88,11 @@ function ExtensionDetailPageWrapper({
   onNavigate: (path: string) => void;
 }) {
   const { slug } = useParams<{ slug: string }>();
+  const detail = useExtension(slug, { preview: true });
   return (
-    <React.Fragment key={slug}>
-      <ExtensionDetailPage
-        extensionId={slug || ""}
-        onNavigate={onNavigate}
-      />
-    </React.Fragment>
+    <Suspense fallback={<PageFallback />}>
+      <ExtensionDetailPage extensionId={slug || ""} detail={detail} onNavigate={onNavigate} />
+    </Suspense>
   );
 }
 
@@ -158,9 +158,9 @@ function PublicApp() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/software" element={<SoftwarePage onNavigate={handleNavigate} />} />
-              <Route path="/software/:appId" element={<AppDetailPageWrapper onNavigate={handleNavigate} />} />
+              <Route path="/software/:appId" element={<AppDetailPageWrapper key={location.pathname} onNavigate={handleNavigate} />} />
               <Route path="/extensions" element={<ExtensionsPage onNavigate={handleNavigate} />} />
-              <Route path="/extensions/:slug" element={<ExtensionDetailPageWrapper onNavigate={handleNavigate} />} />
+              <Route path="/extensions/:slug" element={<ExtensionDetailPageWrapper key={location.pathname} onNavigate={handleNavigate} />} />
               <Route path="/guides" element={<GuidesPage onNavigate={handleNavigate} />} />
               <Route path="/guides/:slug" element={<GuideDetailPageWrapper onNavigate={handleNavigate} />} />
               <Route path="/blog" element={<BlogPage onNavigate={handleNavigate} />} />

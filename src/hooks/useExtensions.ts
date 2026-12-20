@@ -1,12 +1,12 @@
 import { useListingScores, type DirectoryOptions } from './useListingScores';
 import { cachedList } from './useDataCache';
-import { extensionsApi } from '@/services/api';
+import { extensionSource } from './listingSource';
 import type { ExtensionData } from '../types/data';
 
 export const extensionList = cachedList(
   'extensions_list_v3',
   async (): Promise<ExtensionData[]> => {
-    const data = await extensionsApi.list();
+    const data = await extensionSource.list();
 
     return (data || []).map((ext: any) => ({
       id: ext.id,

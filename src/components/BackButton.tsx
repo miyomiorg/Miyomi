@@ -5,13 +5,14 @@ import { m as motion } from 'motion/react';
 interface BackButtonProps {
   onClick: () => void;
   label?: React.ReactNode;
+  instant?: boolean;
   className?: string;
 }
 
-export function BackButton({ onClick, label = "Back", className = "" }: BackButtonProps) {
+export function BackButton({ onClick, label = "Back", className = "", instant = false }: BackButtonProps) {
   return (
     <motion.button
-      initial={{ opacity: 0, x: -20 }}
+      initial={instant ? false : { opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.2 }}
       aria-label={typeof label === "string" ? label : "Back"}
