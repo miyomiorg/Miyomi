@@ -15,7 +15,8 @@ export function useBlogPosts(options: UseBlogPostsOptions = {}) {
   // Filters operate on the same public list; changing categories or mounting
   // related-post cards should not download the entire list again.
   const { data, loading, error, refetch } = useDataCache<BlogPostSummary[]>(
-    'blog_list', () => blogApi.list() as unknown as Promise<BlogPostSummary[]>, { ttl: 60_000, enabled: options.enabled },
+    'blog_list', blogApi.list,
+    { ttl: 60_000, staleTtl: 5 * 60_000, refreshOnExpiry: true, enabled: options.enabled },
   );
   let posts = data || [];
   if (options.category && options.category !== 'All') posts = posts.filter(p => p.category === options.category);

@@ -49,7 +49,7 @@ export class CacheManager {
         }
     }
 
-    static get<T>(key: string, ttl: number = DEFAULT_TTL): T | null {
+    static get<T>(key: string, ttl: number = DEFAULT_TTL, retainFor = ttl): T | null {
         try {
             const stored = localStorage.getItem(PREFIX + key);
             if (!stored) return null;
@@ -61,12 +61,13 @@ export class CacheManager {
                 return null;
             }
 
-            if (!Number.isFinite(item.timestamp) || Date.now() - item.timestamp >= ttl) {
+            const age = Date.now() - item.timestamp;
+            if (!Number.isFinite(item.timestamp) || age >= retainFor) {
                 localStorage.removeItem(PREFIX + key);
                 return null;
             }
 
-            return item.data;
+            return age < ttl ? item.data : null;
         } catch (error) {
             return null;
         }

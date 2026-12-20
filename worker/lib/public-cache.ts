@@ -13,13 +13,14 @@ function policy(path: string): { ttl: number; query: string[] } | null {
   if (/^\/api\/guides(\/[^/]+)?$/.test(path)) return { ttl: 60, query: ['category'] };
   // Blog detail is read-only (views are counted by POST .../view).
   if (/^\/api\/blog\/[^/]+$/.test(path)) return { ttl: 60, query: [] };
+  if (path === '/api/blog') return { ttl: 120, query: [] };
   if (path === '/api/faqs') return { ttl: 60, query: [] };
   // Ranked aggregates are cached briefly; successful admin writes invalidate
   // public entries in the current isolate, and other locations refresh on TTL.
   if (path === '/api/donations/leaderboard') return { ttl: 60, query: ['limit', 'cursor'] };
   // The raw donation list changes via the admin panel and must show new donors
   // immediately, so it is intentionally excluded from edge caching.
-  if (/^\/api\/(blog|settings\/public|notices|donation-settings|groups|contributors|counts)$/.test(path)) {
+  if (/^\/api\/(settings\/public|notices|donation-settings|groups|contributors|counts)$/.test(path)) {
     return { ttl: 60, query: [] };
   }
   if (path === '/api/stats') return { ttl: 3600, query: [] };
@@ -72,10 +73,16 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
     await next();
     if (c.res.ok) {
       scope.generation++;
-      const keys = [...scope.keys.keys()];
+      const keys = new Set(scope.keys.keys());
+      // The publishing isolate may never have served the blog index.
+      if (/^\/api\/admin\/blog(?:\/|$)/.test(c.req.path)) {
+        const index = new URL('/api/blog', c.req.url);
+        index.searchParams.set('__public_cache', cacheVersion);
+        keys.add(index.href);
+      }
       scope.keys.clear();
       // Await deletion so a subsequent read in this isolate cannot see an old entry.
-      await Promise.all(keys.map(url => cache.delete(new Request(url)).catch(() => false)));
+      await Promise.all([...keys].map(url => cache.delete(new Request(url)).catch(() => false)));
     }
     c.header('Cache-Control', 'private, no-store');
     return;

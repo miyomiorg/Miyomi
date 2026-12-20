@@ -9,7 +9,9 @@ import {
   guides,
   likes,
   ratings,
+  settings,
 } from '../../db/schema.ts';
+import { readingPrefix } from '../../lib/blog-reading.ts';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { runBatch, type createDb } from '../../lib/db.ts';
 import { cleanInstallMetadata, safeLink, safeLinks } from '../../lib/sanitize.ts';
@@ -478,6 +480,7 @@ export async function deleteContentItem(
       .delete(likes)
       .where(and(eq(likes.itemId, id), eq(likes.itemType, table === 'app' ? 'app' : 'extension'))));
   }
+  if (table === 'blog') ops.push(db.delete(settings).where(eq(settings.key, readingPrefix + id)));
   ops.push(db.delete(t as unknown as typeof apps).where(eq((t as typeof apps).id, id)));
   await runBatch(db, ops);
 }

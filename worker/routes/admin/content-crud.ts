@@ -2,6 +2,7 @@ import { selectedAlternativeId, isActive } from '../../../src/utils/listingAlter
 import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import type { AnySQLiteTable } from 'drizzle-orm/sqlite-core';
 import { Hono } from 'hono';
+import { saveReadingTime } from '../../lib/blog-reading.ts';
 import { createDb } from '../../lib/db.ts';
 import { safeLink } from '../../lib/sanitize.ts';
 import {
@@ -240,7 +241,10 @@ export function makeContentRouter(kind: ContentKind) {
           if (body.authorId !== undefined) values.authorId = body.authorId;
         }
         try {
-          await db.insert(t).values(values as never);
+          const insert = db.insert(t).values(values as never);
+          if (kind === 'blog') {
+            await db.batch([insert, saveReadingTime(db, id, values.content as string)]);
+          } else await insert;
         } catch (err) {
           if (String((err as Error)?.message ?? err).includes('UNIQUE')) {
             return fail(c, 409, `Slug conflict: '${slug}' already exists`);
@@ -333,7 +337,10 @@ export function makeContentRouter(kind: ContentKind) {
           if (body.authorId !== undefined) values.authorId = body.authorId;
         }
         try {
-          await db.update(t).set(values as never).where(eq((t as unknown as typeof apps).id, id));
+          const update = db.update(t).set(values as never).where(eq((t as unknown as typeof apps).id, id));
+          if (kind === 'blog' && typeof values.content === 'string') {
+            await db.batch([update, saveReadingTime(db, id, values.content)]);
+          } else await update;
         } catch (error) {
           if (String((error as Error)?.message ?? error).includes('UNIQUE')) return fail(c, 409, 'Slug already exists');
           throw error;

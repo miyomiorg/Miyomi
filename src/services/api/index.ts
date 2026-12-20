@@ -7,6 +7,7 @@
  * Content rows are returned in snake_case (matching `Tables<'...'>`).
  */
 import { http } from './http';
+import type { BlogPostSummary } from '@/types/data';
 import type { Tables } from '@/types/db';
 import type { ExtensionUpdate } from '@/utils/extensionTracking';
 import type { SupporterLeaderboardPage } from '@/types/donations';
@@ -56,7 +57,7 @@ export const guidesApi = {
 };
 
 export const blogApi = {
-  list: () => http.get<Array<Omit<Tables<'blog_posts'>, 'content'> & { reading_minutes: number }>>('/blog'),
+  list: () => http.get<BlogPostSummary[]>('/blog'),
   get: (idOrSlug: string) => http.get<Tables<'blog_posts'>>(`/blog/${encodeURIComponent(idOrSlug)}`),
   recordView: (idOrSlug: string) => http.post<{ views: number }>(`/blog/${encodeURIComponent(idOrSlug)}/view`),
 };

@@ -125,7 +125,7 @@ export function BlogPage({ onNavigate }: { onNavigate: (path: string) => void })
     return (
         <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-700">
             {error && <div role="alert" className="mb-4 rounded-xl border p-4">
-                <p>Unable to load blog posts. Please try again.</p>
+                <p>{posts.length ? 'Showing saved posts. We couldn’t refresh the list.' : 'Unable to load blog posts. Please try again.'}</p>
                 <button type="button" onClick={() => void refetch()} className="mt-2 underline">Retry</button>
             </div>}
 
@@ -192,11 +192,20 @@ export function BlogPage({ onNavigate }: { onNavigate: (path: string) => void })
 
 
                     {loading ? (
-                        <div className="flex flex-col items-center justify-center py-24 text-[var(--text-secondary)]">
-                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--brand)] mb-4"></div>
-                            Loading posts...
+                        <div role="status" className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                            <span className="sr-only">Loading posts…</span>
+                            {[0, 1, 2].map(index => (
+                                <div key={index} aria-hidden="true" className="overflow-hidden rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] motion-safe:animate-pulse">
+                                    <div className="aspect-[3/2] bg-[var(--bg-elev-1)]" />
+                                    <div className="space-y-3 p-4">
+                                        <div className="h-3 w-4/5 rounded bg-[var(--bg-elev-1)]" />
+                                        <div className="h-3 w-2/3 rounded bg-[var(--bg-elev-1)]" />
+                                        <div className="h-3 w-1/3 rounded bg-[var(--bg-elev-1)]" />
+                                    </div>
+                                </div>
+                            ))}
                         </div>
-                    ) : (
+                    ) : error && !posts.length ? null : (
                         <>
                             {/* Featured Pinned Post */}
                             {showFeaturedPinned && pinnedPost && (

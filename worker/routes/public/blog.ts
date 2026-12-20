@@ -1,11 +1,13 @@
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { readingMinutes } from '../../lib/text.ts';
 import { Hono } from 'hono';
 import { createDb } from '../../lib/db.ts';
 import { fail, isUuid, ok, type AppEnv } from '../../lib/http.ts';
-import { blogPosts } from '../../db/schema.ts';
+import { readingPrefix, readingRecord } from '../../lib/blog-reading.ts';
+import { blogPosts, settings } from '../../db/schema.ts';
 
 export const blogRouter = new Hono<AppEnv>();
+const readingJoin = eq(settings.key, sql`${readingPrefix} || ${blogPosts.id}`);
 
 /**
  * GET /api/blog — published posts, most recent first.
@@ -14,21 +16,37 @@ export const blogRouter = new Hono<AppEnv>();
 blogRouter.get('/', async (c) => {
   try {
     const db = createDb(c.env.DB);
-    // Bodies are read here only to compute reading time; they are never sent
-    // to the browser (cards don't need hundreds of KB of HTML). The response
-    // is edge-cached, so this work happens at most once per TTL per location.
+    const { id, title, slug, excerpt, category, tags, thumbnailUrl, thumbnailAlt,
+      views, isPinned, publishedAt, createdAt, updatedAt } = blogPosts;
     const rows = await db
-      .select()
+      .select({ id, title, slug, excerpt, category, tags, thumbnailUrl, thumbnailAlt,
+        views, isPinned, publishedAt, createdAt, updatedAt, minutes: settings.value })
       .from(blogPosts)
+      .leftJoin(settings, readingJoin)
       .where(eq(blogPosts.status, 'published'))
-      .orderBy(sql`is_pinned DESC`, desc(blogPosts.publishedAt), desc(blogPosts.createdAt));
-    return ok(c, rows.map(({ content, ...post }) => ({
+      .orderBy(desc(isPinned), desc(publishedAt), desc(createdAt));
+
+    // Older posts predate save-time estimates. Read only missing bodies once,
+    // in bounded chunks. A racing edit always wins over this derived cache.
+    const missing = rows.filter(row => row.minutes === null);
+    for (let i = 0; i < missing.length; i += 20) {
+      const batch = missing.slice(i, i + 20);
+      const legacy = await db.select({ id, content: blogPosts.content }).from(blogPosts)
+        .where(and(eq(blogPosts.status, 'published'), inArray(id, batch.map(row => row.id))));
+      const records = legacy.map(post => readingRecord(post.id, post.content));
+      if (!records.length) continue;
+      for (const row of batch) row.minutes = records.find(r => r.key === readingPrefix + row.id)?.value;
+      await db.insert(settings).values(records).onConflictDoNothing().catch(() => {
+        console.warn('[blog] Could not cache legacy reading times');
+      });
+    }
+    return ok(c, rows.map(({ minutes, ...post }) => ({
       ...post,
       // Rows created before the counter existed can have NULL views; keep the
       // public shape numeric so cards can always format it.
       views: post.views ?? 0,
       isPinned: post.isPinned ?? false,
-      readingMinutes: readingMinutes(content),
+      readingMinutes: typeof minutes === 'number' && minutes > 0 ? minutes : 1,
     })));
   } catch (error) {
     console.error('[blog] list failed:', error);
@@ -47,10 +65,14 @@ const postCond = (ref: string) =>
 blogRouter.get('/:idOrSlug', async (c) => {
   try {
     const db = createDb(c.env.DB);
-    const [row] = await db.select().from(blogPosts).where(postCond(c.req.param('idOrSlug'))).limit(1);
+    const [row] = await db.select({ post: blogPosts, minutes: settings.value })
+      .from(blogPosts).leftJoin(settings, readingJoin)
+      .where(postCond(c.req.param('idOrSlug'))).limit(1);
     if (!row) return fail(c, 404, 'Blog post not found');
-    // Same estimate as the list endpoint so card and article always agree.
-    return ok(c, { ...row, views: row.views ?? 0, readingMinutes: readingMinutes(row.content) });
+    const { post, minutes } = row;
+    return ok(c, { ...post, views: post.views ?? 0,
+      readingMinutes: typeof minutes === 'number' && minutes > 0 ? minutes : readingMinutes(post.content),
+    });
   } catch (error) {
     console.error('[blog] get failed:', error);
     return fail(c, 500, 'Failed to fetch blog post');

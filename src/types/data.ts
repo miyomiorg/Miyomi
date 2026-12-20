@@ -186,7 +186,10 @@ export interface WebsiteData {
     keywords?: readonly string[];
 }
 
-export type BlogPostSummary = Omit<BlogPostData, 'content'> & { reading_minutes: number };
+export type BlogPostSummary = Pick<BlogPostData,
+    'id' | 'title' | 'slug' | 'excerpt' | 'category' | 'tags' | 'thumbnail_url' | 'thumbnail_alt' |
+    'views' | 'is_pinned' | 'published_at' | 'created_at' | 'updated_at'
+> & { reading_minutes: number };
 
 export interface BlogPostData {
     id: string;

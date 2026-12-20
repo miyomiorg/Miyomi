@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EntryNotice } from '../src/components/EntryNotice';
+import { BlogPage } from '../src/pages/BlogPage';
 import { BlogCard } from '../src/components/BlogCard';
 import { RepositoryNote } from '../src/components/RepositoryNote';
 import type { BlogPostSummary } from '../src/types/data';
@@ -250,6 +251,43 @@ it('renders blog cards when a newly published post has NULL views', async () => 
   await act(async () => root.render(createElement(BlogCard, { post, onClick: () => {} })));
   expect(container.textContent).toContain('New post');
   expect(container.textContent).not.toContain('null');
+});
+
+it('keeps saved cards visible while refreshing and recovers from a failed refresh', async () => {
+  const post = { id: 'post', title: 'Saved news', category: 'News', slug: 'news', tags: [], reading_minutes: 2 };
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  CacheManager.set('blog_list', [post]);
+  clock.mockReturnValue(now + 61_000);
+  let finish!: (result: Response) => void;
+  const refresh = vi.fn().mockImplementationOnce(() => new Promise<Response>(r => { finish = r; }))
+    .mockResolvedValueOnce(response([{ ...post, title: 'Fresh news' }]));
+  vi.stubGlobal('fetch', (url: string) => url === '/api/blog' ? refresh() : Promise.resolve(response([])));
+  await act(async () => root.render(createElement(BlogPage, { onNavigate: vi.fn() })));
+  expect(container.textContent).toContain('Saved news');
+  expect(container.querySelector('[role=status]')).toBeNull();
+  await act(async () => finish(response(null, 503)));
+  expect(container.textContent).toContain('Saved news');
+  expect(container.querySelector('[role=alert]')?.textContent).toContain('Showing saved posts');
+  await act(async () => container.querySelector<HTMLButtonElement>('[role=alert] button')!.click());
+  expect(container.textContent).toContain('Fresh news');
+  expect(container.querySelector('[role=alert]')).toBeNull();
+});
+
+it('shows placeholders instead of expired cards, then a real empty state', async () => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  CacheManager.set('blog_list', [{ title: 'Expired article' }]);
+  clock.mockReturnValue(now + 301_000);
+  let finish!: (result: Response) => void;
+  vi.stubGlobal('fetch', (url: string) => url === '/api/blog'
+    ? new Promise<Response>(r => { finish = r; }) : Promise.resolve(response([])));
+  await act(async () => root.render(createElement(BlogPage, { onNavigate: vi.fn() })));
+  expect(container.textContent).not.toContain('Expired article');
+  expect(container.querySelector('[role=status]')?.textContent).toContain('Loading posts');
+  await act(async () => finish(response([])));
+  expect(container.textContent).toContain('No posts found');
+  expect(container.querySelector('[role=status]')).toBeNull();
 });
 
 it('reuses blog lists across filters and invalidates browser content after an admin save', async () => {

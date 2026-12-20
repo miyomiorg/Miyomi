@@ -3,6 +3,8 @@ import { CacheManager, CACHE_INVALIDATED } from '../utils/cache';
 
 interface CacheOptions<T> {
     ttl?: number;
+    /** Maximum age of a cached result that can be shown during refresh. */
+    staleTtl?: number;
     initialData?: T;
     refreshOnExpiry?: boolean;
     /** Skip fetching until the consumer actually needs the data. */
@@ -13,12 +15,12 @@ interface CacheOptions<T> {
 const pending = new Map<string, Promise<unknown>>();
 
 export function useDataCache<T>(key: string, fetcher: () => Promise<T>, options: CacheOptions<T> = {}) {
-    const { ttl, refreshOnExpiry = false, enabled = true } = options;
+    const { ttl, staleTtl, refreshOnExpiry = false, enabled = true } = options;
     const fetcherRef = useRef(fetcher);
     fetcherRef.current = fetcher;
     const generation = useRef(0);
     const [state, setState] = useState(() => {
-        const data = CacheManager.get<T>(key, ttl) ?? options.initialData ?? null;
+        const data = CacheManager.get<T>(key, staleTtl ?? ttl) ?? options.initialData ?? null;
         return { key, data, loading: enabled && data === null, error: null as Error | null };
     });
 
@@ -49,7 +51,7 @@ export function useDataCache<T>(key: string, fetcher: () => Promise<T>, options:
 
     useEffect(() => {
         if (!enabled) return;
-        const cached = CacheManager.get<T>(key, ttl);
+        const cached = CacheManager.get<T>(key, ttl, staleTtl);
         if (cached !== null) {
             setState({ key, data: cached, loading: false, error: null });
         } else {
@@ -57,13 +59,13 @@ export function useDataCache<T>(key: string, fetcher: () => Promise<T>, options:
         }
         // Prevent late responses for a previous key/unmounted hook from winning.
         return () => { generation.current++; };
-    }, [key, ttl, fetchData, enabled]);
+    }, [key, ttl, staleTtl, fetchData, enabled]);
 
     useEffect(() => {
         if (!enabled) return;
         const refresh = () => { void fetchData(); };
         const check = () => {
-            if (document.visibilityState !== 'hidden' && CacheManager.get(key, ttl) === null) refresh();
+            if (document.visibilityState !== 'hidden' && CacheManager.get(key, ttl, staleTtl) === null) refresh();
         };
         window.addEventListener(CACHE_INVALIDATED, refresh);
         window.addEventListener('focus', check);
@@ -75,7 +77,7 @@ export function useDataCache<T>(key: string, fetcher: () => Promise<T>, options:
             document.removeEventListener('visibilitychange', check);
             window.clearInterval(timer);
         };
-    }, [key, ttl, refreshOnExpiry, fetchData, enabled]);
+    }, [key, ttl, staleTtl, refreshOnExpiry, fetchData, enabled]);
 
     return {
         data: state.key === key ? state.data : null,

@@ -137,9 +137,18 @@ try {
     assert.equal(mine.response.headers.get('X-Cache'), null);
     assert.deepEqual((await mine.response.json()).data, fingerprint === 'first' ? ['app'] : []);
   }
+  const legacy = sqlite.prepare("INSERT INTO blog_posts (id, title, slug, status, content, content_format, category) VALUES (?, 'Legacy', ?, 'published', ?, 'html', 'news')");
+  for (let i = 0; i < 20; i++) legacy.run('legacy-' + i, 'legacy-' + i, 'word '.repeat(201));
   const blogList = (await (await request('/api/blog')).response.json()).data;
   assert.equal(blogList[0].content, undefined, 'list must not download article bodies');
-  assert.equal(blogList[0].readingMinutes, 1);
+  assert.equal(blogList.length, 21);
+  for (const card of blogList) assert.equal(card.readingMinutes, card.id === 'post' ? 1 : 2);
+  assert.equal(blogList[0].seoDescription, undefined);
+  now += 61_000;
+  assert.equal((await request('/api/blog')).queries, 0, 'list cache lasts longer than one minute');
+  now += 60_000;
+  assert.equal((await request('/api/blog')).queries, 1, 'legacy estimates backfilled only once');
+  sqlite.exec("DELETE FROM blog_posts WHERE id LIKE 'legacy-%'; DELETE FROM settings WHERE key LIKE 'blog-minutes:legacy-%';");
   // Home page counts: three COUNTs in one batch, then edge-cached.
   result = await request('/api/counts');
   assert.equal(result.queries, 3);
@@ -246,8 +255,26 @@ try {
   assert.equal(publicSettings['author-profile:admin'], undefined, 'saved profiles must remain private');
   const created = await request('/api/admin/blog', { ...write({ title: 'Snapshot', slug: 'snapshot', content: 'body', contentFormat: 'html', status: 'published', authorName: profile.name, authorRole: profile.role, authorAvatarUrl: profile.avatar }), method: 'POST' });
   assert.equal(created.response.status, 201);
+  const blogId = (await created.response.json()).data.id;
+  const cachedMinutes = () => sqlite.prepare('SELECT value FROM settings WHERE key = ?').get('blog-minutes:' + blogId)?.value;
+  assert.equal(cachedMinutes(), '1');
+  const cards = async () => (await (await request('/api/blog')).response.json()).data;
+  assert.equal((await cards()).length, 2);
+  assert.equal((await request('/api/admin/blog/' + blogId, write({ content: '<style>test</style>' + 'word '.repeat(401) }))).response.status, 200);
+  assert.equal(cachedMinutes(), '3');
+  const detail = (await (await request('/api/blog/snapshot')).response.json()).data;
+  assert.equal(detail.readingMinutes, 3);
+  assert.equal(detail.authorName, profile.name);
+  assert.ok(detail.content.includes('<style>'));
+  assert.equal((await cards()).find((p: { id: string }) => p.id === blogId).readingMinutes, 3);
+  assert.equal((await request('/api/admin/blog/' + blogId, write({ status: 'draft' }))).response.status, 200);
+  assert.equal((await cards()).length, 1);
+  assert.equal(cachedMinutes(), '3');
+  assert.equal((await (await request('/api/settings/public')).response.json()).data['blog-minutes:' + blogId], undefined);
   await request('/api/admin/author-profile', write({ ...profile, name: 'Changed' }));
   assert.equal(sqlite.prepare("SELECT author_name FROM blog_posts WHERE slug = 'snapshot'").get()?.author_name, 'Writer');
+  assert.equal((await request('/api/admin/blog/' + blogId, { ...auth, method: 'DELETE' })).response.status, 200);
+  assert.equal(cachedMinutes(), undefined);
   sqlite.exec(`INSERT INTO extensions (id, name, slug, status) VALUES ('repo', 'Repo', 'repo', 'approved');
     INSERT INTO admins (id, email, totp_secret) VALUES ('mod', 'mod@example.test', 'enrolled');
     INSERT INTO user_roles (id, user_id, role) VALUES ('mod-role', 'mod', 'moderator');`);
