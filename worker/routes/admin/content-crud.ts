@@ -3,11 +3,13 @@ import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import type { AnySQLiteTable } from 'drizzle-orm/sqlite-core';
 import { Hono } from 'hono';
 import { saveReadingTime } from '../../lib/blog-reading.ts';
+import { applyScreens } from './app-screens.ts';
 import { createDb } from '../../lib/db.ts';
 import { safeLink } from '../../lib/sanitize.ts';
 import {
   fail,
   isoNow,
+  isUuid,
   ok,
   pagination,
   requireAdmin,
@@ -169,13 +171,20 @@ export function makeContentRouter(kind: ContentKind) {
       if (kind === 'apps' || kind === 'extensions') {
         const { payload, groupIds, manualCompat } =
           kind === 'apps' ? prepareAppPayload(body, false) : prepareExtensionPayload(body, false);
-        id = crypto.randomUUID();
+        // Bind a new gallery to one draft. Only adopt the draft UUID after
+        // verifying the corresponding objects and uploader before INSERT.
+        const draft = kind === 'apps' && Array.isArray(body.screenshots) && body.screenshots.length
+          ? body.screenshotDraftId : undefined;
+        id = typeof draft === 'string' && isUuid(draft) ? draft : crypto.randomUUID();
         (payload as Record<string, unknown>).id = id;
         (payload as Record<string, unknown>).createdAt = isoNow();
         (payload as Record<string, unknown>).updatedAt = isoNow();
         if (typeof body.status === 'string') payload.status = body.status;
         const table = kind === 'apps' ? apps : extensions;
         if (!await validAlternative(db, table, id, payload)) return fail(c, 400, 'Choose another active listing.');
+        if (kind === 'apps' && !await applyScreens(payload, body.screenshots, undefined, c.env.MIYOMI_MEDIA, c.get('adminId'), id)) {
+          return fail(c, 400, 'Invalid screenshots. Re-select the images and save again.');
+        }
         try {
           await db.insert(table).values(payload as never);
         } catch (err) {
@@ -280,7 +289,11 @@ export function makeContentRouter(kind: ContentKind) {
             : prepareExtensionPayload({ ...(existing as Record<string, unknown>), ...body }, true);
 
         const table = kind === 'apps' ? apps : extensions;
-        const previous = (existing as { metadata?: { replacement_id?: unknown } }).metadata?.replacement_id;
+        const metadata = (existing as { metadata?: Record<string, unknown> }).metadata;
+        if (kind === 'apps' && !await applyScreens(payload, body.screenshots, metadata?.screenshots, c.env.MIYOMI_MEDIA, c.get('adminId'), id)) {
+          return fail(c, 400, 'Invalid screenshots. Re-select the images and save again.');
+        }
+        const previous = metadata?.replacement_id;
         if (!await validAlternative(db, table, id, payload, previous)) return fail(c, 400, 'Choose another active listing.');
         try {
           await db.update(table).set({ ...(payload as object), updatedAt: isoNow() }).where(eq(table.id, id));

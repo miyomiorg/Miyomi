@@ -1,4 +1,5 @@
 import { ListingAlternative } from '../components/ListingAlternative';
+import { AppScreenshots } from '../components/AppScreenshots';
 import { activeAlternative } from '../utils/listingAlternative';
 import { ListingPagination } from '../components/ListingPagination';
 import { appsApi } from '../services/api';
@@ -306,6 +307,7 @@ export function AppDetailPage({ appId, detail, onNavigate }: AppDetailPageProps)
         )}
       </section>
       <CommunityRating type="app" id={app.id} />
+      {!!app.screenshots?.length && <AppScreenshots key={app.id} name={app.name} images={app.screenshots} />}
       <ListingAbout name={app.name} description={app.description} highlights={app.highlights}
         forkOf={app.forkOf?.trim()} upstreamUrl={upstream}
         tags={app.keywords} platforms={app.platforms} types={app.contentTypes} status={app.devStatus} />

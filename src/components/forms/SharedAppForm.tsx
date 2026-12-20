@@ -24,9 +24,10 @@ const CONTENT_TYPE_OPTIONS = ['Anime', 'Manga', 'Light Novel', 'Multi'];
 const TAG_OPTIONS = ['Free', 'Paid', 'Open Source', 'Ad-free', 'NSFW', 'Reader', 'Tracker', 'Downloader'];
 
 export function SharedAppForm({ 
-    form, setForm, errors, setErrors, isAdmin = true, isBasicMode = false, originalData, manageListing = false
+    form, setForm, errors, setErrors, isAdmin = true, isBasicMode = false, originalData, manageListing = false, screenshotEditor
 }: { 
     form: any, setForm: any, errors: any, setErrors: any, isAdmin?: boolean, isBasicMode?: boolean, originalData?: any, manageListing?: boolean
+    screenshotEditor?: React.ReactNode
 }) {
     const getDiff = (field: string) => {
         return getFieldDiff(field, originalData, form);
@@ -332,6 +333,8 @@ export function SharedAppForm({
                         </div>
                     </div>
                 )}
+
+                {isAdmin && manageListing && screenshotEditor}
 
                 {isAdmin && (
                     <div className="p-6 rounded-2xl border border-[var(--divider)] bg-[var(--bg-surface)] space-y-4">

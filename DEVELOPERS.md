@@ -321,6 +321,29 @@ Directory icons and OG images are scraped from each item's own
 source (GitHub etc.), and social images are generated at build time into
 `dist/og/**`, served by the Worker through `ASSETS`.
 
+### App screenshots
+
+In **Admin → Apps → Edit App → Screenshots**, choose up to three images.
+**Find screenshots** checks the linked public GitHub repository (Android
+Fastlane en-US, screenshots and docs/screenshots directories) and same-origin
+images on the official website. The editor makes anonymous browser requests
+only on demand. If a site blocks cross-origin reads or redirects, use a manual
+upload. Choose images you have permission to publish.
+
+**Save App** uploads new WebP pairs through `/api/admin/app-screens` using the
+existing authenticated app-write and CSRF checks. The browser must support
+WebP encoding. Thumbnails are limited to 480 px and 32 KiB, larger images
+to 1920 px and 512 KiB. The existing MIYOMI_MEDIA binding stores immutable
+files under `apps/screens/`. Uploaded files are accessible by CDN URL even
+if saving the listing later fails. Removing a screenshot unlinks it. It
+does not delete the underlying files. Check for references before any cleanup.
+
+The app editor sends an ordered `screenshots` array of IDs and optional alt
+text. Omission preserves the gallery and an empty array clears it. The Worker
+verifies new pairs and stores the result in app metadata. Public visitors
+load only the thumbnails when the strip becomes visible and the selected
+large image on request.
+
 ### Article and thumbnail uploads
 
 The editor posts PNG, JPEG or WebP images up to 8 MB to

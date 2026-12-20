@@ -97,6 +97,8 @@ export function prepareAppPayload(raw: Record<string, unknown>, isUpdate = false
   const existingMeta =
     typeof data.metadata === 'object' && data.metadata !== null ? (data.metadata as Record<string, unknown>) : {};
   const cleanMetadata: Record<string, unknown> = { ...existingMeta };
+  // Only the app editor may attach verified gallery items, never raw metadata.
+  delete cleanMetadata.screenshots;
   if (gitProvider) cleanMetadata.git_provider = gitProvider;
   if (devStatus) cleanMetadata.dev_status = devStatus;
 

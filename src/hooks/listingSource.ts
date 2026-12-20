@@ -4,6 +4,7 @@ import { ApiError } from '@/services/api/http';
 import type { ExtensionData } from '../types/data';
 
 export interface ListingMetadata {
+  screenshots?: unknown;
   dev_status?: string;
   replacement_id?: string;
   highlights?: string[];

@@ -15,6 +15,7 @@ import { usersRouter } from './users.ts';
 import { adminExtraRouter } from './extra.ts';
 import { analyticsRouter } from './analytics.ts';
 import { articleImagesRouter } from './article-images.ts';
+import { appScreensRouter } from './app-screens.ts';
 
 /**
  * Admin API — mounted at /api/admin.
@@ -58,6 +59,7 @@ adminRouter.route('/apps', makeContentRouter('apps'));
 adminRouter.route('/extensions', makeContentRouter('extensions'));
 adminRouter.route('/guides', makeContentRouter('guides'));
 adminRouter.route('/article-images', articleImagesRouter);
+adminRouter.route('/app-screens', appScreensRouter);
 adminRouter.route('/blog', makeContentRouter('blog'));
 adminRouter.route('/', reviewsRouter); // /reports /feedback /suggestions
 adminRouter.route('/', settingsRouter); // /settings /donation-settings

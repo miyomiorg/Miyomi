@@ -1,4 +1,5 @@
 import { alternativeId } from '@/utils/listingAlternative';
+import { readScreens } from '@/utils/appScreenshots';
 import { useDataCache } from './useDataCache';
 import { appSource, DETAIL_TTL, type ListingMetadata } from './listingSource';
 import type { AppData } from '../types/data';
@@ -12,6 +13,7 @@ export function useApp(appId?: string, { preview = false } = {}): { app: AppData
       id: data.id,
       replacementId: alternativeId(meta?.dev_status, data.id, meta?.replacement_id),
       highlights: meta?.highlights,
+      screenshots: readScreens(meta?.screenshots),
       seoTitle: data.seo_title,
       moderatorNote: data.moderator_note,
       noteSeverity: data.note_severity,

@@ -282,6 +282,9 @@ reviewsRouter.post('/suggestions/:id/approve', requireAdmin(), requireResource(A
       ? prepareAppPayload(merged, true)
       : prepareExtensionPayload(merged, true);
 
+    // A public edit can neither add nor remove admin-managed screenshots.
+    const gallery = (live.metadata as Record<string, unknown> | null)?.screenshots;
+    if (isApp && gallery) payload.metadata = { ...(payload.metadata as object), screenshots: gallery };
     await db.update(table).set({ ...(payload as object), updatedAt: isoNow() }).where(eq(table.id, s.targetId));
 
     if (groupIds.length > 0 || manualCompat.length > 0) {

@@ -25,6 +25,7 @@ export interface ReleaseSummary {
 }
 
 export interface AppData {
+    screenshots?: import('../utils/appScreenshots').Screenshot[];
     githubRelease?: ReleaseSummary;
     releaseDate?: string;
     highlights?: string[];

@@ -17,6 +17,9 @@ import { detectGitProvider } from '@/utils/gitProviders';
 import { SharedAppForm } from '@/components/forms/SharedAppForm';
 import { RepositoryNote } from '@/components/RepositoryNote';
 import { useResourceAccess } from '@/hooks/useAdmin';
+import { AppScreenEditor } from '@/components/admin/AppScreenEditor';
+import { readScreens } from '@/utils/appScreenshots';
+import { type DraftScreen, saveScreens, storedScreen } from '@/lib/prepareScreenshot';
 
 function slugify(text: string): string {
     return text
@@ -40,6 +43,7 @@ const appDefaults = {
 };
 
 export type AppFormState = typeof appDefaults & {
+    id?: string;
     compatible_with?: string[];
     git_provider?: string;
     _selectedGroupIds?: string[];
@@ -49,12 +53,19 @@ export const emptyApp: AppFormState = appDefaults;
 
 export function AdminAppFormPage() {
     const { id } = useParams();
+    return <AppEditor key={id ?? 'new'} id={id} />;
+}
+
+function AppEditor({ id }: { id?: string }) {
     const navigate = useNavigate();
     const { logAction } = useAdminLogger();
     const { canWrite, writeTitle } = useResourceAccess('apps');
-    const [form, setForm] = useState(emptyApp);
+    const [form, setForm] = useState<AppFormState>(emptyApp);
     const [loading, setLoading] = useState(!!id);
     const [saving, setSaving] = useState(false);
+    const [draft, setDraft] = useState<DraftScreen[]>();
+    const [preparing, setPreparing] = useState(false);
+    const [draftId] = useState(() => crypto.randomUUID());
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [slugManuallyEdited, setSlugManuallyEdited] = useState(!!id);
 
@@ -186,7 +197,7 @@ export function AdminAppFormPage() {
     }
 
     async function handleSave() {
-        if (!canWrite) return;
+        if (!canWrite || preparing || saving) return;
         const issue = tutorialIssue(form.tutorials);
         if (issue) { toast.error(issue); return; }
         setSaving(true);
@@ -204,7 +215,10 @@ export function AdminAppFormPage() {
                 return;
             }
 
+            const screens = draft && await saveScreens(draft, form.id || draftId);
             const payload = {
+                ...(screens && { screenshots: screens }),
+                ...(!id && screens?.length && { screenshotDraftId: draftId }),
                 name: form.name.trim(),
                 slug: form.slug || slugify(form.name) || null,
                 short_description: form.short_description || null,
@@ -248,6 +262,10 @@ export function AdminAppFormPage() {
                     console.error('Failed to log update action:', err);
                 });
 
+                if (screens) {
+                    setForm(f => ({ ...f, metadata: { ...f.metadata, screenshots: screens } }));
+                    setDraft(undefined);
+                }
                 toast.success('App updated successfully');
             } else {
                 const data = await adminAppsApi.create(contentPayload(payload, form._selectedGroupIds || []));
@@ -292,7 +310,7 @@ export function AdminAppFormPage() {
                 </div>
                 <div className="flex flex-wrap gap-2 sm:gap-3">
                     <AdminButton variant="secondary" onClick={() => navigate('/admin/apps')}>Cancel</AdminButton>
-                    <AdminButton onClick={handleSave} disabled={!canWrite || !form.name || saving} title={writeTitle}>
+                    <AdminButton onClick={handleSave} disabled={!canWrite || !form.name || saving || preparing} title={writeTitle}>
                         {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                         Save App
                     </AdminButton>
@@ -309,6 +327,9 @@ export function AdminAppFormPage() {
                 setErrors={setErrors} 
                 isAdmin={true}
                 manageListing
+                screenshotEditor={<AppScreenEditor name={form.name} repo={form.repo_url} site={form.website_url}
+                    items={draft ?? (readScreens(form.metadata?.screenshots) ?? []).map(storedScreen)}
+                    disabled={!canWrite || saving} onChange={setDraft} onBusy={setPreparing} />}
             />
         </div>
     );

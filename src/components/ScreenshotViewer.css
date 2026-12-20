@@ -1,0 +1,43 @@
+html:has(.shot-viewer[open]) { overflow: hidden; }
+.shot-viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  border: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  overscroll-behavior: contain;
+}
+.shot-viewer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(740px, 100%);
+  margin: 0 auto;
+  padding: 10px 16px;
+}
+.shot-viewer > div:last-child { width: min(335px, 100%); }
+.shot-viewer strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot-viewer button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px;
+  background: var(--bg-elev-1);
+  border-radius: 24px;
+  border: 1px solid var(--divider);
+}
+.shot-viewer button[aria-disabled="true"] { opacity: .35; cursor: default; }
+.shot-viewer button:focus-visible { outline: 3px solid var(--brand-strong); }
+.shot-viewer .shot-canvas { width: 100%; justify-content: center; padding: 0; touch-action: pan-y pinch-zoom; }
+.shot-viewer img { width: 100%; height: 100%; object-fit: contain; user-select: none; }

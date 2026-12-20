@@ -11,7 +11,8 @@ const row = {
   id: '123', slug: 'reader', name: 'Reader', status: 'approved',
   moderatorNote: 'Check compatibility', downloadUrl: 'https://example.org/app',
   manualUrl: 'https://example.org/repo',
-  metadata: { dev_status: 'suspended', replacement_id: 'other' },
+  metadata: { dev_status: 'suspended', replacement_id: 'other',
+    screenshots: [{ id: '002242ec-32cb-4d0e-9fa0-b7af1e4e04ff', alt: 'Library' }] },
 };
 const ok = (data: unknown) => Response.json({ success: true, data });
 let container: HTMLElement;
@@ -33,7 +34,7 @@ afterEach(async () => {
 function App() {
   const { app, loading } = useApp('reader', { preview: true });
   return createElement('span', null, loading ? 'loading' : app
-    ? [app.name, app.moderatorNote, app.replacementId, app.getApp].join('|') : 'missing');
+    ? [app.name, app.moderatorNote, app.replacementId, app.getApp, app.screenshots?.[0]?.alt].join('|') : 'missing');
 }
 
 function Extension() {
@@ -54,9 +55,11 @@ for (const [kind, source, Page, url] of [
     await source.list();
     await act(async () => root.render(createElement(Page)));
     expect(container.textContent).toContain('Reader|Check compatibility|other|' + url);
+    if (kind === 'app') expect(container.textContent).toContain('|Library');
     expect(CacheManager.get(kind + '_details_reader')).toBeNull();
     await act(async () => finish(ok({ ...row, name: 'Current', verifiedUpdate: { date: '2026-10-02' } })));
     expect(container.textContent).toContain('Current|');
+    if (kind === 'app') expect(container.textContent).toContain('|Library');
     if (kind === 'extension') expect(container.textContent).toContain('2026-10-02');
     await act(async () => root.render(createElement(Page, { key: 'reopen' })));
     expect(container.textContent).toContain('Current|');
