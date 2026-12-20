@@ -116,7 +116,8 @@ export function AppDetailPage({ appId, detail, onNavigate }: AppDetailPageProps)
   const { release, loading: releaseLoading } = useGitHubRelease(
     app?.githubUrl,
     app?.lastUpdated,
-    releaseInitialData
+    releaseInitialData,
+    app?.githubRelease
   );
 
   const formatDate = (dateString?: string) => {

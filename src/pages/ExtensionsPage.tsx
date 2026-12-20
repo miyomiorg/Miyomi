@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useCallback, useDeferredValue } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { rememberCard, useDirectoryReturn } from '../hooks/useDirectoryReturn';
 import { Search, SortDesc, SortAsc } from 'lucide-react';
 import { FilterDropdown } from '../components/FilterDropdown';
 import { ViewToggle } from '../components/ViewToggle';
@@ -20,7 +20,6 @@ const defaultApps = ['All', 'Aniyomi', 'Mihon', 'Dantotsu', 'Mangayomi'];
 const types = ['All', 'Anime', 'Manga', 'Light Novel'];
 
 export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
-  const location = useLocation();
 
   const { apps: allApps } = useAppMeta({ includeRatings: false });
   const { extensions: unifiedExtensions, loading } = useExtensions();
@@ -58,7 +57,7 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
   };
 
   const [selectedApp, setSelectedApp] = useState<string>(() =>
-    getInitialParam('app', defaultApps, 'All')
+    getInitialParam('app', availableApps, new URLSearchParams(window.location.search).get('app') || 'All')
   );
   const [selectedType, setSelectedType] = useState<string>(() =>
     getInitialParam('type', types, 'All')
@@ -129,8 +128,6 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
 
 
 
-  const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const navType = useNavigationType();
   const deferredQuery = useDeferredValue(searchQuery);
   const searchIndex = useMemo(
     () => new Map(unifiedExtensions.map((ext) => [ext.id, [
@@ -141,14 +138,7 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
   );
 
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const lastClicked = sessionStorage.getItem('extensions-last-clicked-id');
-      if (lastClicked) {
-        setHighlightedId(lastClicked);
-      }
-    }
-  }, []);
+
 
   const availableLanguages = useMemo(() => {
     const langs = new Set<string>();
@@ -187,7 +177,7 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
     const newUrl = `${window.location.pathname}${queryString ? `?${queryString}` : ''}`;
     const currentUrl = `${window.location.pathname}${window.location.search}`;
 
-    if (newUrl !== currentUrl) window.history.replaceState({}, '', newUrl);
+    if (newUrl !== currentUrl) window.history.replaceState(window.history.state, '', newUrl);
   }, [selectedApp, selectedType, selectedLanguage, sortBy, view, deferredQuery]);
 
   const filteredAndSortedExtensions = useMemo(() => {
@@ -268,42 +258,11 @@ export function ExtensionsPage({ onNavigate }: ExtensionsPageProps) {
   }, [unifiedExtensions, selectedApp, selectedType, selectedLanguage, deferredQuery, searchIndex, sortBy, allApps]);
 
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.history.scrollRestoration) {
-      window.history.scrollRestoration = 'manual';
-    }
-
-    const restoreScroll = () => {
-      const savedScroll = sessionStorage.getItem('extensions-scroll-position');
-
-      if (savedScroll && navType === 'POP') {
-        const position = parseInt(savedScroll, 10);
-        setTimeout(() => {
-          window.scrollTo({ top: position, behavior: 'instant' });
-        }, 100);
-        sessionStorage.removeItem('extensions-scroll-position');
-      }
-    };
-
-    if (!loading && filteredAndSortedExtensions.length > 0) {
-      requestAnimationFrame(() => {
-        restoreScroll();
-      });
-    }
-
-    return () => {
-      if (typeof window !== 'undefined' && window.history.scrollRestoration) {
-        window.history.scrollRestoration = 'auto';
-      }
-    };
-  }, [loading, filteredAndSortedExtensions.length, navType]);
+  const highlightedId = useDirectoryReturn('extensions', !loading && filteredAndSortedExtensions.length > 0);
 
   const handleExtensionClick = useCallback((extensionId: string) => {
-    const currentScrollY = window.scrollY;
+    rememberCard('extensions', extensionId);
     onNavigate?.(`/extensions/${extensionId}`);
-
-    sessionStorage.setItem('extensions-scroll-position', currentScrollY.toString());
-    sessionStorage.setItem('extensions-last-clicked-id', extensionId);
   }, [onNavigate]);
 
   return (

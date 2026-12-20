@@ -29,6 +29,7 @@ export function useApp(appId?: string, { preview = false } = {}): { app: AppData
       supportedExtensions: data.compatible_with || [],
       lastUpdated: data.last_release_date || undefined,
       githubUrl: data.repo_url,
+      githubRelease: data.github_release,
       getApp: data.download_url || undefined,
       officialSite: data.website_url,
       discordUrl: data.discord_url,

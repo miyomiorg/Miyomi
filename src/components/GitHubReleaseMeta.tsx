@@ -37,8 +37,8 @@ export function GitHubReleaseMeta({
   className = 'mb-4',
   justify = 'start',
 }: GitHubReleaseMetaProps) {
-  // Only show skeleton if we have NO data and we are loading
-  const showSkeleton = loading && !release;
+  // Avoid flashing outdated directory values while resolving a cold repository.
+  const showSkeleton = loading;
 
   if (!release && !loading) {
     return null;
@@ -46,7 +46,7 @@ export function GitHubReleaseMeta({
 
   return (
     <div className={className}>
-      {release && (
+      {release && !loading && (
         <div className={`flex flex-wrap items-center justify-center gap-1 ${JUSTIFY_CLASS[justify]}`}>
           {release.version && release.version !== 'N/A' && (
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--divider)] bg-[var(--chip-bg)] px-3 py-1.5">
@@ -95,11 +95,12 @@ export function GitHubReleaseMeta({
       )}
 
       {showSkeleton && (
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+        <div className="flex items-center justify-center gap-2 w-full">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-8 w-24 rounded-full border border-[var(--divider)] bg-[var(--chip-bg)] animate-pulse"
+              className="h-5 w-20 max-w-[29%] rounded-full animate-pulse"
+              style={{ backgroundColor: 'var(--chip-bg)' }}
             ></div>
           ))}
         </div>

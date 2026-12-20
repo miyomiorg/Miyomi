@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import type { ReleaseSummary } from '../types/data';
 
 interface GitHubRelease {
   tag_name: string;
@@ -67,6 +68,14 @@ function extractRepoFromUrl(url: string): string | null {
 }
 
 
+export function recentDownloads(url?: string, shared?: ReleaseSummary, adminDate?: string) {
+  const repo = url && extractRepoFromUrl(url);
+  const local = repo ? releaseCache.get(repo) : undefined;
+  const release = local && Date.now() - local.timestamp < CACHE_DURATION && local.timestamp > (shared?.checked ?? 0)
+    ? local.data : shared;
+  if (release && !(Date.parse(adminDate ?? '') > Date.parse(release.date))) return release.downloads;
+}
+
 const normalizeInitialData = (data: Partial<ReleaseData>, fallbackDate?: string): ReleaseData => ({
   version: data.version || 'N/A',
   date: data.date || fallbackDate || '',
@@ -81,7 +90,8 @@ const normalizeInitialData = (data: Partial<ReleaseData>, fallbackDate?: string)
 export function useGitHubRelease(
   githubUrl?: string,
   fallbackDate?: string,
-  initialData?: Partial<ReleaseData>
+  initialData?: Partial<ReleaseData>,
+  shared?: ReleaseSummary,
 ): UseGitHubReleaseReturn {
   const githubRepo = githubUrl ? extractRepoFromUrl(githubUrl) : null;
   const [remote, setRemote] = useState<{
@@ -91,7 +101,7 @@ export function useGitHubRelease(
   } | null>(null);
 
   useEffect(() => {
-    if (!githubRepo) return;
+    if (!githubRepo || shared) return;
     const controller = new AbortController();
     const { signal } = controller;
     const fetchRelease = async () => {
@@ -219,6 +229,10 @@ export function useGitHubRelease(
           throw new Error(`GitHub API error: ${response.status}`);
         }
 
+        // Don't wait for paginated lifetime totals to display the verified tag.
+        // A single release's count is not the application's lifetime count.
+        if (signal.aborted) return;
+        setRemote({ repo: githubRepo, data: { ...releaseData, downloads: 0 }, error: null });
         try {
           const lifetimeDownloads = await fetchLifetimeDownloads(initialReleasePage);
           releaseData = {
@@ -227,6 +241,7 @@ export function useGitHubRelease(
           };
         } catch (downloadError) {
           if (signal.aborted) return;
+          releaseData = { ...releaseData, downloads: 0 };
           console.warn('Failed to fetch lifetime downloads:', downloadError);
         }
 
@@ -245,18 +260,21 @@ export function useGitHubRelease(
 
     void fetchRelease();
     return () => controller.abort();
-  }, [githubRepo]);
+  }, [githubRepo, shared?.checked]);
 
   // Never show another listing's release or regress to an older upstream version.
   const snapshot = initialData || fallbackDate
     ? normalizeInitialData(initialData ?? {}, fallbackDate) : null;
   const result = remote?.repo === githubRepo ? remote : null;
-  const live = result?.data;
+  const cached = githubRepo ? releaseCache.get(githubRepo) : undefined;
+  const recent = cached && Date.now() - cached.timestamp < CACHE_DURATION ? cached : null;
+  const live = shared && (!recent || shared.checked >= recent.timestamp)
+    ? normalizeInitialData(shared) : result?.data ?? recent?.data;
   const preferSnapshot = snapshot?.version && snapshot.version !== 'N/A' && live
     && Date.parse(snapshot.date) > Date.parse(live.date);
   return {
     release: preferSnapshot ? snapshot : live ?? snapshot,
-    loading: !!githubRepo && !result,
+    loading: !!githubRepo && !result && !live,
     error: result?.error ?? null,
   };
 }

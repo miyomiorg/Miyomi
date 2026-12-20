@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { recentDownloads } from './useGitHubRelease';
 import { useListingScores, type DirectoryOptions } from './useListingScores';
 import { cachedList } from './useDataCache';
 import { appSource } from './listingSource';
@@ -29,6 +31,8 @@ export const appList = cachedList(
       supportedExtensions: app.compatible_with || [],
       lastUpdated: app.last_release_date || app.updated_at || app.created_at,
       githubUrl: app.repo_url,
+      githubRelease: app.github_release,
+      releaseDate: app.last_release_date,
       officialSite: app.website_url,
       discordUrl: app.discord_url,
       socialUrls: (Array.isArray(app.social_urls) && app.social_urls.length > 0)
@@ -49,6 +53,10 @@ export const appList = cachedList(
 export function useAppMeta(options: DirectoryOptions = {}): { apps: AppData[]; loading: boolean } {
   const { data: apps, loading } = appList.useList(options.enabled);
 
-  const listings = useListingScores('app', apps, options);
+  const current = useMemo(() => apps?.map(app => {
+    const downloads = recentDownloads(app.githubUrl, app.githubRelease, app.releaseDate);
+    return downloads ? { ...app, downloads } : app;
+  }) ?? null, [apps]);
+  const listings = useListingScores('app', current, options);
   return { apps: listings, loading };
 }

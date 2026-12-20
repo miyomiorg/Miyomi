@@ -19,7 +19,20 @@ function validate(data: Rating): Rating {
 
 export const extensionScoresKey = 'extension_rating_summaries';
 export const appScoresKey = 'app_rating_summaries';
-type ListingScore = { id: string; average: number; count: number };
+type ListingScore = { id: string; average: number; count: number; counts?: number[] };
+
+// Only anonymous totals may be reused. Always request the visitor's own vote.
+export function cachedCounts({ type, id }: RatingTarget) {
+  const key = type === 'extension' ? extensionScoresKey : appScoresKey;
+  const rows = CacheManager.get<ListingScore[]>(key, 60_000);
+  if (!Array.isArray(rows)) return;
+  const row = rows.find(r => r?.id === id);
+  if (!row) return [0, 0, 0, 0, 0];
+  const counts = row.counts;
+  if (Array.isArray(counts) && counts.length === 5 &&
+      counts.every(n => Number.isSafeInteger(n) && n >= 0) &&
+      counts.reduce((sum, n) => sum + n, 0) === row.count) return counts;
+}
 
 async function scores(type: RatingTarget['type']) {
   const rows = await http.get<ListingScore[]>('/ratings/' + type + 's');

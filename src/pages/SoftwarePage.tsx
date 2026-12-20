@@ -1,6 +1,6 @@
 import { searchText, titleRank } from '../utils/searchRank';
 import React, { useState, useMemo, useEffect, useCallback, useDeferredValue } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { rememberCard, useDirectoryReturn } from '../hooks/useDirectoryReturn';
 import { Search, SortDesc, SortAsc } from 'lucide-react';
 import { FilterDropdown } from '../components/FilterDropdown';
 import { AppGridCard } from '../components/AppGridCard';
@@ -23,8 +23,6 @@ const platforms = ['All', 'Android', 'iOS', 'Windows', 'macOS', 'Linux', 'Web'];
 
 export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
   const { apps: unifiedApps, loading } = useAppMeta();
-  const location = useLocation();
-  const navType = useNavigationType();
 
   const getInitialParam = (key: string, options: string[], defaultVal: string) => {
     if (typeof window === 'undefined') return defaultVal;
@@ -99,7 +97,6 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
   };
 
   const { isFeedbackOpen, handleToggle, handleClose } = useFeedbackState();
-  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   // Filtering runs against a deferred copy so typing stays responsive.
   const deferredQuery = useDeferredValue(searchQuery);
   // Lower-cased search text built once per data load, not per keystroke × app.
@@ -107,18 +104,6 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
     () => new Map(unifiedApps.map((app: AppData) => [app.id, searchText([app.name, app.description, ...(app.keywords || [])].join(' '))])),
     [unifiedApps],
   );
-
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const lastClicked = sessionStorage.getItem('software-last-clicked-id');
-      if (lastClicked) {
-        setHighlightedId(lastClicked);
-      }
-    }
-  }, []);
-
-
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -142,7 +127,7 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
     const currentUrl = `${window.location.pathname}${window.location.search}`;
 
     if (newUrl !== currentUrl) {
-      window.history.replaceState({}, '', newUrl);
+      window.history.replaceState(window.history.state, '', newUrl);
     }
   }, [selectedPlatform, selectedContentType, sortBy, view, deferredQuery]);
 
@@ -214,45 +199,11 @@ export function SoftwarePage({ onNavigate }: SoftwarePageProps) {
   }, [unifiedApps, selectedContentType, selectedPlatform, deferredQuery, searchIndex, sortBy]);
 
 
-  useEffect(() => {
-
-    if (typeof window !== 'undefined' && window.history.scrollRestoration) {
-      window.history.scrollRestoration = 'manual';
-    }
-
-    const restoreScroll = () => {
-      const savedScroll = sessionStorage.getItem('software-scroll-position');
-
-      if (savedScroll && navType === 'POP') {
-        const position = parseInt(savedScroll, 10);
-        setTimeout(() => {
-          window.scrollTo({ top: position, behavior: 'instant' });
-        }, 100);
-        sessionStorage.removeItem('software-scroll-position');
-      }
-    };
-
-    if (!loading && filteredAndSortedApps.length > 0) {
-
-      requestAnimationFrame(() => {
-        restoreScroll();
-      });
-    }
-
-    return () => {
-
-      if (typeof window !== 'undefined' && window.history.scrollRestoration) {
-        window.history.scrollRestoration = 'auto';
-      }
-    };
-  }, [loading, filteredAndSortedApps.length, navType]);
+  const highlightedId = useDirectoryReturn('software', !loading && filteredAndSortedApps.length > 0);
 
   const handleAppClick = useCallback((appId: string) => {
-    const currentScrollY = window.scrollY;
+    rememberCard('software', appId);
     onNavigate?.(`/software/${appId}`);
-
-    sessionStorage.setItem('software-scroll-position', currentScrollY.toString());
-    sessionStorage.setItem('software-last-clicked-id', appId);
   }, [onNavigate]);
 
   // Stable per-item click handlers so memoized cards skip unrelated re-renders.

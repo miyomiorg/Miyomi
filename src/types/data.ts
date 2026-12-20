@@ -16,7 +16,17 @@ export interface AppTutorial {
     description?: string;
 }
 
+export interface ReleaseSummary {
+    version: string;
+    date: string;
+    downloads: number;
+    url: string;
+    checked: number;
+}
+
 export interface AppData {
+    githubRelease?: ReleaseSummary;
+    releaseDate?: string;
     highlights?: string[];
     seoTitle?: string | null;
     moderatorNote?: string | null;

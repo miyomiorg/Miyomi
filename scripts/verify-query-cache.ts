@@ -348,7 +348,9 @@ try {
     const { response } = await request('/api/ratings/' + kind);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('set-cookie'), null);
-    assert.deepEqual((await response.json()).data, [{ id: 'app', average, count }]);
+    assert.deepEqual((await response.json()).data, [{
+      id: 'app', average, count, counts: kind === 'apps' ? [0, 0, 0, 1, 1] : [0, 1, 0, 0, 0],
+    }]);
   }
   const dashboard = await request('/api/admin/dashboard', mod);
   assert.equal((await dashboard.response.json()).data.counts.totalRatings, 3);

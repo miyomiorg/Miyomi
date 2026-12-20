@@ -365,7 +365,7 @@ try {
     insert.run('extension', 'ext-1', 'test-d', 5);
     const res = await request('/api/ratings/extensions');
     assert.equal(res.headers.get('Set-Cookie'), null);
-    assert.deepEqual((await res.json()).data, [{ id: 'ext-1', average: 4.5, count: 2 }]);
+    assert.deepEqual((await res.json()).data, [{ id: 'ext-1', average: 4.5, count: 2, counts: [0, 0, 0, 1, 1] }]);
   });
   await check('ratings reject invalid targets, scores, cross-origin and forged votes', async () => {
     const path = '/api/ratings/app/app-1';

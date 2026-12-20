@@ -133,10 +133,17 @@ function PublicApp() {
           fromNavigation: true
         }
       });
-      // Scroll to top for new pages
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      // Do not flash the top of a directory while its detail route loads.
+      if (!/^\/(software|extensions)\//.test(path)) window.scrollTo({ top: 0, behavior: 'instant' });
     });
   }, [navigate]);
+
+  React.useLayoutEffect(() => {
+    if (/^\/(software|extensions)\//.test(location.pathname)) {
+      window.history.scrollRestoration = 'auto';
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [location.pathname]);
 
   const toggleMobileMenu = useCallback(() => setMobileMenuOpen((open) => !open), []);
 

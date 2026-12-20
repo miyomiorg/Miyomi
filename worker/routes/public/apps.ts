@@ -4,6 +4,7 @@ import { createDb } from '../../lib/db.ts';
 import { getUnifiedCompatibleExtensionsForApp } from '../../lib/compat.ts';
 import { fail, isUuid, ok, type AppEnv } from '../../lib/http.ts';
 import { safeLink, safeLinks } from '../../lib/sanitize.ts';
+import { releaseIndex, withRelease } from '../../lib/app-releases.ts';
 import { apps } from '../../db/schema.ts';
 
 export const appsRouter = new Hono<AppEnv>();
@@ -25,8 +26,11 @@ function publicApp(row: typeof apps.$inferSelect) {
 appsRouter.get('/', async (c) => {
   try {
     const db = createDb(c.env.DB);
-    const rows = await db.select().from(apps).where(eq(apps.status, 'approved')).orderBy(asc(apps.name));
-    return ok(c, rows.map(publicApp));
+    const [rows, index] = await Promise.all([
+      db.select().from(apps).where(eq(apps.status, 'approved')).orderBy(asc(apps.name)),
+      releaseIndex(new URL(c.req.url).origin).catch(() => undefined),
+    ]);
+    return ok(c, rows.map(row => withRelease(publicApp(row), index)));
   } catch (error) {
     console.error('[apps] list failed:', error);
     return fail(c, 500, 'Failed to fetch apps');
@@ -64,7 +68,10 @@ appsRouter.get('/:idOrSlug', async (c) => {
       .where(and(eq(apps.status, 'approved'), cond))
       .limit(1);
     if (!row) return fail(c, 404, 'App not found');
-    return ok(c, publicApp(row));
+    const listing = publicApp(row);
+    const index = await releaseIndex(new URL(c.req.url).origin, listing.repoUrl,
+      work => c.executionCtx.waitUntil(work)).catch(() => undefined);
+    return ok(c, withRelease(listing, index));
   } catch (error) {
     console.error('[apps] get failed:', error);
     return fail(c, 500, 'Failed to fetch app');

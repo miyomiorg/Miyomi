@@ -4,7 +4,8 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useGitHubRelease } from '../src/hooks/useGitHubRelease';
 import { CommunityRating } from '../src/components/CommunityRating';
-import { ratingsApi } from '../src/services/api/ratings';
+import { CacheManager } from '../src/utils/cache';
+import { appScoresKey, ratingsApi } from '../src/services/api/ratings';
 import { contentPayload } from '../src/services/api/contentPayload';
 import { prepareAppPayload, prepareExtensionPayload } from '../worker/routes/admin/content';
 
@@ -52,6 +53,21 @@ it('shows no verdict or empty distribution before the first vote', async () => {
   expect(el.textContent).toContain('No ratings yet');
   expect(el.querySelector('.cr-breakdown')).toBeNull();
   expect(el.querySelectorAll('input')).toHaveLength(5);
+});
+
+it('shows the directory breakdown immediately but waits for the private vote before enabling stars', async () => {
+  CacheManager.set(appScoresKey, [{ id: target.id, average: 4.5, count: 2, counts: [0, 0, 0, 1, 1] }]);
+  let finish!: (data: { counts: number[]; mine: number }) => void;
+  vi.spyOn(ratingsApi, 'get').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  try {
+    await act(async () => root.render(createElement(CommunityRating, target)));
+    expect(el.textContent).toContain('4.5 / 5');
+    expect(el.querySelector('input')).toBeNull();
+    await act(async () => finish({ counts: [0, 0, 0, 1, 2], mine: 4 }));
+    expect(el.textContent).toContain('4.7 / 5');
+    expect(el.textContent).toContain('You · 4/5');
+    expect(CacheManager.get(appScoresKey)).toEqual([{ id: target.id, average: 4.5, count: 2, counts: [0, 0, 0, 1, 1] }]);
+  } finally { CacheManager.remove(appScoresKey); }
 });
 
 it('restores the previous score on undo and after a failed save', async () => {

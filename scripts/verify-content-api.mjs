@@ -131,7 +131,7 @@ try {
         assert.equal(saved.status, 200);
         const reload = await nativeFetch(ratingUrl, { headers: { cookie: voter } });
         assert.equal((await reload.json()).data.mine, score);
-        assert.deepEqual(await summary(), score ? { id: target.id, average: score, count: 1 } : undefined);
+        assert.deepEqual(await summary(), score ? { id: target.id, average: score, count: 1, counts: [1, 2, 3, 4, 5].map(n => Number(n === score)) } : undefined);
       }
       console.log('PASS: anonymous vote, edit, reload, Undo, and fresh directory scores');
     }

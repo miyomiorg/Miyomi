@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { ApiError } from '@/services/api/http';
 import { CircleHelp, Star } from 'lucide-react';
-import { ratingsApi, type Rating, type RatingTarget } from '@/services/api/ratings';
+import { cachedCounts, ratingsApi, type Rating, type RatingTarget } from '@/services/api/ratings';
 import './CommunityRating.css';
 
 const labels = ['Positive', 'Mixed', 'Negative'];
@@ -41,6 +41,7 @@ function Summary({ counts }: Pick<Rating, 'counts'>) {
 
 function RatingPanel({ type, id }: RatingTarget) {
   const name = useId();
+  const [preview] = useState(() => cachedCounts({ type, id }));
   const [rating, setRating] = useState<Rating | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -59,11 +60,19 @@ function RatingPanel({ type, id }: RatingTarget) {
 
   if (!rating) return (
     <section className="community-rating">
-      <h2>Community Rating</h2>
-      <div role="status" className="cr-line">
+      {preview ? <Summary counts={preview} /> : (
+        <>
+          <h2>Community Rating</h2>
+          <div aria-hidden="true" className="cr-placeholder" />
+        </>
+      )}
+      <div role="status" className="cr-line cr-wait">
         {failed ? <>Couldn’t load ratings.
           <button type="button" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</button>
-        </> : 'Loading ratings…'}
+        </> : <span className="sr-only">Loading ratings…</span>}
+        {!failed && <div className="cr-stars" aria-hidden>
+          {[1, 2, 3, 4, 5].map(n => <Star key={n} size={23} strokeWidth={1.5} />)}
+        </div>}
       </div>
     </section>
   );

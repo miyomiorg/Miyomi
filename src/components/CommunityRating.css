@@ -119,6 +119,13 @@
 }
 
 .cr-personal { display: flex; align-items: center; gap: 6px; }
+.community-rating .cr-wait { min-height: 44px; }
+.community-rating .cr-wait .cr-stars { justify-content: space-around; opacity: .45; }
+.community-rating .cr-placeholder {
+  height: 94px;
+  background: linear-gradient(var(--chip-bg) 0 0) left 12px / 45% 20px no-repeat,
+              linear-gradient(var(--chip-bg) 0 0) left 48px / 100% 6px no-repeat;
+}
 .community-rating .cr-personal button { color: color-mix(in srgb, var(--brand) 65%, var(--text-primary)); }
 .cr-personal button:hover { text-decoration: underline; }
 .cr-feedback:not(:empty) { font-size: 12px; padding-bottom: 6px; }

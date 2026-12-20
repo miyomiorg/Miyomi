@@ -18,6 +18,10 @@ for (const type of ['app', 'extension'] as const) {
         id: ratings.itemId,
         average: sql<number>`avg(${ratings.score})`,
         count: sql<number>`count(*)`,
+        counts: sql<string>`json_array(
+          sum(${ratings.score} = 1), sum(${ratings.score} = 2), sum(${ratings.score} = 3),
+          sum(${ratings.score} = 4), sum(${ratings.score} = 5)
+        )`.mapWith(JSON.parse),
       }).from(ratings)
         .innerJoin(table, eq(table.id, ratings.itemId))
         .where(and(eq(ratings.itemType, type), eq(table.status, 'approved')))

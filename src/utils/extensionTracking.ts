@@ -17,7 +17,7 @@ export function updateMode(value: unknown): UpdateMode {
     ? value : 'auto';
 }
 
-function project(value: unknown) {
+export function project(value: unknown) {
   if (typeof value !== 'string') return;
   const match = /^(?:https:\/\/(?:www\.)?github\.com\/)?([a-z0-9-]{1,39}\/[a-z0-9_.-]{1,104})\/?(?:[?#].*)?$/i.exec(value.trim());
   const repo = match?.[1].replace(/\.git$/i, '');

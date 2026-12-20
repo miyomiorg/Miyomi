@@ -36,9 +36,11 @@ export const repositoryNotesApi = {
     http.put(`/admin/${type}/${encodeURIComponent(id)}/note`, { note, severity, sticky }),
 };
 
+type PublicApp = Tables<'apps'> & { github_release?: import('@/types/data').ReleaseSummary };
+
 export const appsApi = {
-  list: () => http.get<Tables<'apps'>[]>('/apps'),
-  get: (idOrSlug: string) => http.get<Tables<'apps'>>(`/apps/${encodeURIComponent(idOrSlug)}`),
+  list: () => http.get<PublicApp[]>('/apps'),
+  get: (idOrSlug: string) => http.get<PublicApp>(`/apps/${encodeURIComponent(idOrSlug)}`),
   compatible: (idOrSlug: string) =>
     http.get<string[]>(`/apps/${encodeURIComponent(idOrSlug)}/compatible`),
 };
