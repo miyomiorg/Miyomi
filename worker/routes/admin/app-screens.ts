@@ -1,4 +1,8 @@
 import { Hono } from 'hono';
+import { and, eq, sql } from 'drizzle-orm';
+import { createDb } from '../../lib/db.ts';
+import { apps } from '../../db/schema.ts';
+import { scanScreens, screenQueue } from '../../lib/screen-queue.ts';
 import { fail, ok, requireAdmin, requireResource, type AppEnv } from '../../lib/http.ts';
 import { articleImageExtension } from '../../lib/imgbb.ts';
 import { consumeLimit } from '../../lib/rate-limit.ts';
@@ -33,6 +37,38 @@ export async function screenDimensions(file: File, thumb: boolean) {
 }
 
 export const appScreensRouter = new Hono<AppEnv>();
+
+appScreensRouter.get('/queue', requireAdmin(), requireResource('apps', 'write'), async c => {
+  c.header('Cache-Control', 'private, no-store');
+  return ok(c, await screenQueue(c.env));
+});
+
+appScreensRouter.post('/scan', requireAdmin(), requireResource('apps', 'write'), async c => {
+  if (!await consumeLimit(c.env.DB, c.get('adminId')!, 'screen-scan', 600, 45)) {
+    return fail(c, 429, 'Scan paused. Background checks will continue.');
+  }
+  return ok(c, { checked: await scanScreens(c.env, 6) });
+});
+
+// Approve only the selected app and only if nobody edited it during review.
+appScreensRouter.put('/approve/:id', requireAdmin(), requireResource('apps', 'write'), async c => {
+  const body = await c.req.json().catch(() => null);
+  const id = c.req.param('id');
+  const screens = readScreens(body?.screenshots);
+  if (!screens?.length || typeof body.version !== 'string' ||
+      !await applyScreens({}, screens, undefined, c.env.MIYOMI_MEDIA, c.get('adminId'), id)) {
+    return fail(c, 400, 'Select valid screenshots for this app.');
+  }
+  const updated = await createDb(c.env.DB).update(apps).set({
+    metadata: sql`json_set(coalesce(${apps.metadata}, '{}'), '$.screenshots', json(${JSON.stringify(screens)}))`,
+    updatedAt: new Date().toISOString(),
+  }).where(and(eq(apps.id, id), eq(apps.status, 'approved'), eq(apps.updatedAt, body.version),
+    sql`coalesce(json_array_length(${apps.metadata}, '$.screenshots'), 0) = 0`))
+    .returning({ id: apps.id });
+  if (!updated.length) return fail(c, 409, 'This app changed during review. Reload the queue.');
+  return ok(c, null);
+});
+
 appScreensRouter.post('/', requireAdmin(), requireResource('apps', 'write'), async c => {
   const bucket = c.env.MIYOMI_MEDIA;
   const owner = c.get('adminId');

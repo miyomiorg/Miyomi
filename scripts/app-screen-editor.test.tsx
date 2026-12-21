@@ -6,7 +6,7 @@ import { AppScreenEditor } from '../src/components/admin/AppScreenEditor';
 import { prepareScreenshot, type DraftScreen } from '../src/lib/prepareScreenshot';
 
 const sources = ['one', 'two', 'three', 'four'].map(name => ({
-  source: 'GitHub', url: 'https://raw.githubusercontent.com/example/app/main/' + name + '.png',
+  source: 'GitHub' as const, url: 'https://raw.githubusercontent.com/example/app/main/' + name + '.png',
 }));
 vi.mock('../src/services/api/screenshotDiscovery', () => ({
   findScreens: async () => sources,
@@ -51,6 +51,19 @@ async function upload(names: string[]) {
   Object.defineProperty(input, 'files', { configurable: true, value: names.map(n => new File(['image'], n)) });
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
 }
+
+it('opens queued suggestions without a search and waits for explicit selection', async () => {
+  await act(async () => root.render(createElement(AppScreenEditor, {
+    name: 'Example', repo: 'example/app', site: '', items: [], disabled: false,
+    onBusy: vi.fn(), onChange: change, suggestions: sources,
+  })));
+  expect(host.querySelectorAll('.screen-options button')).toHaveLength(3);
+  expect(change).not.toHaveBeenCalled();
+  await press('one.png');
+  await press('Add 1 screenshot');
+  expect(change).toHaveBeenCalledOnce();
+  expect(host.textContent).toContain('Ready for your approval.');
+});
 
 it('keeps picks across result pages and appends them in tap order in one update', async () => {
   await render();

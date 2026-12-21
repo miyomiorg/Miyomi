@@ -1,5 +1,6 @@
 ﻿import { readingPrefix } from '../../lib/blog-reading.ts';
-import { asc, eq, notLike } from 'drizzle-orm';
+import { reviewPrefix } from '../../lib/screen-queue.ts';
+import { and, asc, eq, notLike } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createDb } from '../../lib/db.ts';
 import { fail, isoNow, ok, requireAdmin, requireMinRole, requireResource, type AppEnv } from '../../lib/http.ts';
@@ -49,7 +50,9 @@ async function logChange(db: ReturnType<typeof createDb>, adminId: string, actio
 settingsRouter.get('/settings', requireAdmin(), requireMinRole('admin'), async (c) => {
   try {
     const db = createDb(c.env.DB);
-    const rows = await db.select().from(settings).where(notLike(settings.key, readingPrefix + '%')).orderBy(asc(settings.key));
+    const rows = await db.select().from(settings).where(and(
+      notLike(settings.key, readingPrefix + '%'), notLike(settings.key, reviewPrefix + '%'),
+    )).orderBy(asc(settings.key));
     return ok(c, rows);
   } catch (error) {
     console.error('[settings] list failed:', error);
@@ -64,7 +67,7 @@ settingsRouter.get('/settings', requireAdmin(), requireMinRole('admin'), async (
 settingsRouter.put('/settings/:key', requireAdmin(), requireMinRole('admin'), async (c) => {
   try {
     const key = c.req.param('key');
-    if (key.startsWith(readingPrefix)) return fail(c, 400, 'Reserved setting');
+    if (key.startsWith(readingPrefix) || key.startsWith(reviewPrefix)) return fail(c, 400, 'Reserved setting');
     if (!key) return fail(c, 400, 'Key required');
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (typeof body?.value === 'undefined') return fail(c, 400, 'value is required');
@@ -126,7 +129,7 @@ settingsRouter.post('/settings/telegram-test', requireAdmin(), requireMinRole('s
 settingsRouter.delete('/settings/:key', requireAdmin(), requireMinRole('admin'), async (c) => {
   try {
     const key = c.req.param('key');
-    if (key.startsWith(readingPrefix)) return fail(c, 400, 'Reserved setting');
+    if (key.startsWith(readingPrefix) || key.startsWith(reviewPrefix)) return fail(c, 400, 'Reserved setting');
     const db = createDb(c.env.DB);
     await db.delete(settings).where(eq(settings.key, key));
     await logChange(db, c.get('adminId')!, 'settings.delete', { key });

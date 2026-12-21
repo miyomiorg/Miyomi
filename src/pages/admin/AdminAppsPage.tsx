@@ -70,8 +70,9 @@ export function AdminAppsPage() {
               Manage and organize your apps catalog
             </p>
           </div>
-          <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="flex items-center flex-wrap gap-3 w-full sm:w-auto">
             <AdminSearchBar value={search} onChange={handleSearchChange} placeholder="Search apps…" />
+            {canWrite && <AdminButton variant="secondary" onClick={() => navigate('/admin/apps/screenshots')}>Screenshots</AdminButton>}
             <AdminButton onClick={() => navigate('/admin/apps/new')} disabled={!canWrite} title={writeTitle}>
               <Plus className="w-4 h-4" /> Add
             </AdminButton>

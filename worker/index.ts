@@ -10,6 +10,7 @@ import { seoRouter } from './routes/pages/seo.ts';
 import { sitemapRouter } from './routes/pages/sitemap.ts';
 import { runCronJobs } from './lib/cron.ts';
 import { refreshExtensionUpdates } from './lib/extension-updates.ts';
+import { scanScreens } from './lib/screen-queue.ts';
 import { publicCache } from './lib/public-cache.ts';
 
 /**
@@ -91,7 +92,11 @@ app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
  * scheduled maintenance jobs (rate-limit & stale record cleanup).
  */
 export async function scheduled(event: ScheduledEvent, env: Bindings): Promise<void> {
-  if (event.cron === '7,37 * * * *') return refreshExtensionUpdates(env);
+  if (event.cron === '7,37 * * * *') {
+    await refreshExtensionUpdates(env);
+    await scanScreens(env).catch(() => console.error('[screenshots] Queue check failed'));
+    return;
+  }
   await runCronJobs(env);
 }
 

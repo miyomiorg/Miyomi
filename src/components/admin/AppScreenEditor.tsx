@@ -9,6 +9,7 @@ import './AppScreenEditor.css';
 type Props = {
   name: string; repo: string; site: string;
   items: DraftScreen[]; disabled: boolean;
+  suggestions?: Candidate[];
   onChange: (items: DraftScreen[]) => void;
   onBusy: (busy: boolean) => void;
 };
@@ -49,7 +50,7 @@ function Suggestion({ candidate, choose, order, full, selected }: {
   );
 }
 
-export function AppScreenEditor({ name, repo, site, items, disabled, onChange, onBusy }: Props) {
+export function AppScreenEditor({ name, repo, site, items, disabled, onChange, onBusy, suggestions }: Props) {
   const file = useRef<HTMLInputElement>(null);
   const [edit, setEdit] = useState<number>();
   const [view, setView] = useState<number>();
@@ -79,14 +80,15 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
   }, []);
 
   useEffect(() => {
-    setChoices([]);
+    setChoices(suggestions ?? []);
+    setOffset(0);
     setPicked([]);
     setMessage('');
     return () => {
       discovery.current?.abort();
       discovery.current = undefined;
     };
-  }, [repo, site]);
+  }, [repo, site, suggestions]);
 
   function select(i?: number) {
     setEdit(i);
@@ -161,7 +163,7 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
       rows.splice(slot, edit === undefined ? 0 : 1, ...batch);
       onChange(rows);
       select();
-      setMessage('Ready. Save App to keep your changes.');
+      setMessage(suggestions ? 'Ready for your approval.' : 'Ready. Save App to keep your changes.');
     });
   }
 
@@ -179,7 +181,8 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
         <h3 className="text-lg font-semibold">Screenshots</h3>
         <span>{items.length} / {maxScreens}</span>
       </div>
-      <p>Choose up to three images. Save App uploads them to the public CDN and updates the gallery.</p>
+      <p>{suggestions ? 'Choose up to three images you have permission to publish. Only approval uploads them to the public CDN.' :
+        'Choose up to three images. Save App uploads them to the public CDN and updates the gallery.'}</p>
       {!!items.length && <div className="screen-slots">
         {items.map((item, i) => (
           <div key={item.thumb}>
@@ -202,7 +205,7 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
           <button type="button" onClick={() => { onChange(items.filter((_, i) => i !== edit)); select(); }}>Remove</button>
         </div>
       </>}
-      {slot < maxScreens ? <>
+      {suggestions && choices.length ? null : slot < maxScreens ? <>
         <div className="screen-actions">
           <button type="button" onClick={discover} disabled={!!choices.length || (!repo && !site)}>
             <Search size={17} /> {edit === undefined ? 'Find screenshots' : 'Find replacement'}

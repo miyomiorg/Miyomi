@@ -13,6 +13,7 @@ const AdminLoginPage = lazyPage(() => import('./pages/admin/AdminLoginPage'), 'A
 const AdminDashboardPage = lazyPage(() => import('./pages/admin/AdminDashboardPage'), 'AdminDashboardPage');
 const AdminAnalyticsPage = lazyPage(() => import('./pages/admin/AdminAnalyticsPage'), 'AdminAnalyticsPage');
 const AdminAppsPage = lazyPage(() => import('./pages/admin/AdminAppsPage'), 'AdminAppsPage');
+const ScreenReviewPage = lazyPage(() => import('./pages/admin/ScreenReviewPage'), 'ScreenReviewPage');
 const AdminAppFormPage = lazyPage(() => import('./pages/admin/AdminAppFormPage'), 'AdminAppFormPage');
 const AdminExtensionsPage = lazyPage(() => import('./pages/admin/AdminExtensionsPage'), 'AdminExtensionsPage');
 const AdminExtensionFormPage = lazyPage(() => import('./pages/admin/AdminExtensionFormPage'), 'AdminExtensionFormPage');
@@ -50,6 +51,7 @@ export default function AdminApp() {
           <Route path="analytics" element={<AdminAnalyticsPage />} />
           <Route path="apps" element={<AdminAppsPage />} />
           <Route path="apps/new" element={<AdminAppFormPage />} />
+          <Route path="apps/screenshots" element={<ScreenReviewPage />} />
           <Route path="apps/:id/edit" element={<AdminAppFormPage />} />
           <Route path="extensions" element={<AdminExtensionsPage />} />
           <Route path="extensions/new" element={<AdminExtensionFormPage />} />
