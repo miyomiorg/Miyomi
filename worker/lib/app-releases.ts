@@ -71,7 +71,7 @@ export async function releaseIndex(origin: string, requestedRepo?: string | null
 
 export function withRelease<T extends { repoUrl: string | null; lastReleaseDate: string | null }>(
   row: T, index?: Awaited<ReturnType<typeof releaseIndex>>,
-) {
+): T & { githubRelease?: Snapshot & { checked: number } } {
   const entry = index?.get(project(row.repoUrl)?.toLowerCase() ?? '');
   if (!entry?.data || Date.parse(row.lastReleaseDate ?? '') > Date.parse(entry.data.date)) return row;
   return { ...row, githubRelease: { ...entry.data, checked: entry.checked } };

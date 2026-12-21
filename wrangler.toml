@@ -33,6 +33,8 @@ not_found_handling = "single-page-application"
 run_worker_first = [
   "/api/*",
   "/sitemap.xml",
+  # Fall back to branded PNGs when a share has no matching static rating.
+  "/og/apps/*", "/og/extensions/*",
   "/", "/index.html",
   # Serve SPA entry points through the same HTTPS guard as SEO pages.
   "/admin", "/admin/*", "/search", "/contribute", "/submit-guide", "/unauthorized",

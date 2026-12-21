@@ -21,14 +21,15 @@ const nonEmpty = (dir) =>
     e.isDirectory() ? nonEmpty(path.join(dir, e.name)) : true,
   );
 
-if (nonEmpty(target)) {
+// Workers Builds starts without the local cache. A plain Vite build there
+// used to ship page metadata pointing to PNGs which did not exist.
+if (process.env.WORKERS_CI === '1') {
+  await import('./generate-og-images.mjs');
+} else if (nonEmpty(target)) {
   console.log('[og] dist/og already populated — nothing to restore.');
-  process.exit(0);
-}
-if (!nonEmpty(cache)) {
+} else if (nonEmpty(cache)) {
+  cpSync(cache, target, { recursive: true });
+  console.log('[og] Restored cached OG images into dist/og.');
+} else {
   console.log('[og] No .og-cache found — skipping (dev build without OG images).');
-  process.exit(0);
 }
-cpSync(cache, target, { recursive: true });
-const files = existsSync(target) ? readdirSync(target).length : 0;
-console.log(`[og] Restored cached OG images into dist/og (${files} sections).`);

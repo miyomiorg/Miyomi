@@ -2,6 +2,9 @@ import { routeTitle, detailTitle, notFoundTitle } from '../../../src/lib/pageTit
 import { eq, or, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { Bindings } from '../../env';
+import { communityScore, listingImage, listingShare, shareDate } from './listing-share.ts';
+import { releaseIndex, withRelease } from '../../lib/app-releases.ts';
+import { verifiedUpdate } from '../../lib/extension-updates.ts';
 import { createDb } from '../../lib/db.ts';
 import { isUuid, type AppEnv } from '../../lib/http.ts';
 import { isPublicGuideStatus } from '../../lib/visibility.ts';
@@ -20,6 +23,7 @@ const DEFAULT_OG_IMAGE = '/og-banner.png';
 export interface SeoData {
   title: string;
   description: string;
+  socialDescription?: string;
   canonicalUrl: string;
   ogImage: string;
   ogType: 'website' | 'article';
@@ -65,6 +69,7 @@ export function buildSeoTags(seo: SeoData): string {
   const { title, description, canonicalUrl, ogImage, ogType, robots, jsonLd } = seo;
   const et = escapeHtml(title);
   const ed = escapeHtml(description);
+  const social = seo.socialDescription ? escapeHtml(truncate(seo.socialDescription, 250)) : ed;
   const ei = escapeHtml(ogImage);
   const ec = escapeHtml(canonicalUrl);
   const tags = [
@@ -75,7 +80,7 @@ export function buildSeoTags(seo: SeoData): string {
     `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
     `<meta property="og:locale" content="en_US" />`,
     `<meta property="og:title" content="${et}" />`,
-    `<meta property="og:description" content="${ed}" />`,
+    `<meta property="og:description" content="${social}" />`,
     `<meta property="og:url" content="${ec}" />`,
     `<meta property="og:type" content="${escapeHtml(ogType)}" />`,
     `<meta property="og:image" content="${ei}" />`,
@@ -84,7 +89,7 @@ export function buildSeoTags(seo: SeoData): string {
     `<meta property="og:image:height" content="630" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${et}" />`,
-    `<meta name="twitter:description" content="${ed}" />`,
+    `<meta name="twitter:description" content="${social}" />`,
     `<meta name="twitter:image" content="${ei}" />`,
     `<meta name="theme-color" content="#0f172a" />`,
   ];
@@ -145,15 +150,27 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
     if (pathname.startsWith('/software/')) {
       const ref = slug;
       const cols = {
+        id: apps.id, slug: apps.slug, score: communityScore('app'),
+        version: apps.version, lastReleaseDate: apps.lastReleaseDate, repoUrl: apps.repoUrl,
         name: apps.name, status: apps.status, seoTitle: apps.seoTitle, seoDescription: apps.seoDescription,
         shortDescription: apps.shortDescription, description: apps.description, ogImageUrl: apps.ogImageUrl,
       };
-      const [real] = await db.select(cols).from(apps)
-        .where(isUuid(ref) ? or(eq(apps.id, ref), eq(apps.slug, ref)) : eq(apps.slug, ref)).limit(1);
+      // Read the directory's existing edge snapshot in parallel. No upstream fetch.
+      const [[real], index] = await Promise.all([
+        db.select(cols).from(apps)
+          .where(isUuid(ref) ? or(eq(apps.id, ref), eq(apps.slug, ref)) : eq(apps.slug, ref)).limit(1),
+        releaseIndex(new URL(seo.canonicalUrl).origin).catch(() => undefined),
+      ]);
       if (real && real.status === 'approved') {
         seo.title = detailTitle('software', real.name, real.seoTitle);
         seo.description = real.seoDescription || real.shortDescription || real.description || `View ${real.name} on ${SITE_NAME}.`;
-        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/apps/${ref}.png`);
+        const cached = withRelease(real, index).githubRelease;
+        const version = (cached?.version || real.version || '').trim();
+        const share = listingShare('apps', real, seo.description,
+          /^(?:unknown|n\/a|latest)$/i.test(version) ? '' : truncate(version, 32),
+          shareDate('Released', cached?.date || real.lastReleaseDate));
+        seo.socialDescription = share.description;
+        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || share.image);
         seo.jsonLd = {
           '@context': 'https://schema.org',
           '@type': 'SoftwareApplication',
@@ -170,6 +187,9 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
     } else if (pathname.startsWith('/extensions/')) {
       const ref = slug;
       const cols = {
+        id: extensions.id, slug: extensions.slug, score: communityScore('extension'),
+        lastUpdated: extensions.lastUpdated, repoUrl: extensions.repoUrl, metadata: extensions.metadata,
+        manualUrl: extensions.manualUrl, autoUrl: extensions.autoUrl,
         name: extensions.name, status: extensions.status, seoTitle: extensions.seoTitle,
         seoDescription: extensions.seoDescription, shortDescription: extensions.shortDescription,
         description: extensions.description, ogImageUrl: extensions.ogImageUrl,
@@ -179,7 +199,13 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
       if (real && real.status === 'approved') {
         seo.title = detailTitle('extensions', real.name, real.seoTitle);
         seo.description = real.seoDescription || real.shortDescription || real.description || `View ${real.name} extension source on ${SITE_NAME}.`;
-        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/extensions/${ref}.png`);
+        // No origin means verifiedUpdate only reads the scheduled D1 snapshot.
+        const update = await verifiedUpdate(db, real).catch(() => null);
+        const label = { catalogue: 'Catalogue updated', release: 'Latest release', activity: 'Source activity' };
+        const share = listingShare('extensions', real, seo.description,
+          shareDate(update ? label[update.kind] : 'Reported update', update?.date || real.lastUpdated));
+        seo.socialDescription = share.description;
+        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || share.image);
         seo.jsonLd = {
           '@context': 'https://schema.org',
           '@type': 'SoftwareSourceCode',
@@ -298,6 +324,9 @@ async function serveSeoPage(c: Context<AppEnv>, pathname: string, slug: string |
 
 /** Hono router with all SEO-processed page routes */
 export const seoRouter = new Hono<AppEnv>();
+
+seoRouter.get('/og/apps/*', c => listingImage(c.env, new URL(c.req.url)));
+seoRouter.get('/og/extensions/*', c => listingImage(c.env, new URL(c.req.url)));
 
 seoRouter.get('/privacy', c => c.redirect('/privacy-policy', 301));
 

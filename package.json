@@ -75,6 +75,7 @@
     "devDependencies": {
         "@cloudflare/workers-types": "^4.20260616.1",
         "@eslint/js": "^9.0.0",
+        "@fontsource/inter": "^5.2.8",
         "@resvg/resvg-js": "^2.6.2",
         "@tailwindcss/postcss": "^4.1.18",
         "@tailwindcss/typography": "^0.5.19",

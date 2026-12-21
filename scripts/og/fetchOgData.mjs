@@ -49,12 +49,18 @@ export function getApiBase() {
 
 async function getList(pathname) {
   const url = `${getApiBase()}${pathname}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`GET ${url} → HTTP ${res.status}`);
   const body = await res.json();
-  return Array.isArray(body?.data) ? body.data.map(snakeify) : [];
+  if (!Array.isArray(body?.data)) throw new Error('Invalid listing response for ' + pathname);
+  return body.data.map(snakeify);
 }
 
 export const fetchApps = () => getList('/apps');
 export const fetchExtensions = () => getList('/extensions');
 export const fetchGuides = () => getList('/guides');
+
+export async function fetchRatings(group) {
+  const rows = await getList('/ratings/' + group);
+  return new Map(rows.map(row => [row.id, row]));
+}
