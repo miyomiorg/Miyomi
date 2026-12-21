@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { and, eq, sql } from 'drizzle-orm';
 import { createDb } from '../../lib/db.ts';
 import { apps } from '../../db/schema.ts';
-import { scanScreens, screenQueue } from '../../lib/screen-queue.ts';
+import { scanScreens, screenQueue, storeWebsite, websiteImages } from '../../lib/screen-queue.ts';
 import { fail, ok, requireAdmin, requireResource, type AppEnv } from '../../lib/http.ts';
 import { articleImageExtension } from '../../lib/imgbb.ts';
 import { consumeLimit } from '../../lib/rate-limit.ts';
@@ -48,6 +48,17 @@ appScreensRouter.post('/scan', requireAdmin(), requireResource('apps', 'write'),
     return fail(c, 429, 'Scan paused. Background checks will continue.');
   }
   return ok(c, { checked: await scanScreens(c.env, 6) });
+});
+
+appScreensRouter.post('/scan/website', requireAdmin(), requireResource('apps', 'write'), async c => {
+  if (!await consumeLimit(c.env.DB, c.get('adminId')!, 'screen-site', 600, 120)) {
+    return fail(c, 429, 'Please resume website checks in ten minutes.');
+  }
+  const body = await c.req.json().catch(() => null);
+  if (typeof body?.site !== 'string' || body.site.length > 2048) return fail(c, 400, 'Invalid website.');
+  const urls = websiteImages(body.site, body.urls, new URL(c.req.url).origin);
+  if (urls.length) await storeWebsite(c.env, body.site, urls);
+  return ok(c, null);
 });
 
 // Approve only the selected app and only if nobody edited it during review.

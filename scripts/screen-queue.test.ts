@@ -1,7 +1,19 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { discoverScreens, readmeImages } from '../worker/lib/screen-discovery';
+import { websiteImages } from '../worker/lib/screen-queue';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('preserves only same-site HTTPS image paths without credentials, queries or fragments', () => {
+  const site = 'https://reader.org';
+  const home = 'https://miyomi.app';
+  expect(websiteImages(site, [
+    site + '/library.png?size=4#top', site + '/library.png', 'https://other.org/home.jpg',
+    'https://user@reader.org/home.jpg', 'https://reader.org/readme.txt', 'http://reader.org/a.png',
+  ], home)).toEqual([site + '/library.png']);
+  expect(websiteImages(home, [home + '/private.png'], home)).toEqual([]);
+  expect(websiteImages('https://127.0.0.1', ['https://127.0.0.1/home.png'], home)).toEqual([]);
+});
 
 it('takes bounded, same-repository screenshot references from Markdown and HTML', () => {
   const links = readmeImages('owner/app', [

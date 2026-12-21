@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import { apps, settings } from '../db/schema.ts';
 import type { Bindings } from '../env';
 import { createDb } from './db.ts';
@@ -8,21 +9,58 @@ import { project } from '../../src/utils/extensionTracking.ts';
 export const reviewPrefix = 'screen-review:';
 type Review = { repo: string; urls: string[]; retry?: number };
 
+const sitePrefix = reviewPrefix + 'site:';
+
+// A browser can submit only public images on the app's own linked origin.
+// Keep website matches separate from GitHub checks and never fetch them here.
+export function websiteImages(site: string, urls: unknown, origin: string) {
+  if (!Array.isArray(urls) || urls.length > 6) return [];
+  try {
+    const base = new URL(site);
+    if (base.protocol !== 'https:' || base.origin === origin || base.port || base.username || base.password ||
+        !/^[\w.-]+\.[a-z]{2,}$/i.test(base.hostname) || /\.(local|internal|localhost|lan|home|test)$/i.test(base.hostname)) return [];
+    const result = new Set<string>();
+    for (const value of urls) {
+      if (typeof value !== 'string' || value.length > 1024) continue;
+      const url = new URL(value);
+      if (url.origin !== base.origin || url.username || url.password || url.protocol !== 'https:' ||
+          !/\.(png|jpe?g|webp)$/i.test(url.pathname)) continue;
+      result.add(url.origin + url.pathname);
+    }
+    return [...result];
+  } catch { return []; }
+}
+
+export async function storeWebsite(env: Bindings, site: string, urls: string[]) {
+  const db = createDb(env.DB);
+  const rows = await db.select({ id: apps.id }).from(apps)
+    .where(and(eq(apps.websiteUrl, site), eq(apps.status, 'approved'),
+      sql`coalesce(json_array_length(${apps.metadata}, '$.screenshots'), 0) = 0`));
+  if (!rows.length) return;
+  const value = { site, urls };
+  await db.insert(settings).values(rows.map(({ id }) => ({ key: sitePrefix + id, value, isSensitive: true })))
+    .onConflictDoUpdate({ target: settings.key, set: { value, isSensitive: true, updatedAt: new Date().toISOString() } });
+}
+
 export async function screenQueue(env: Bindings) {
+  const sites = alias(settings, 'site_review');
   const rows = await createDb(env.DB).select({
     id: apps.id, name: apps.name, repo: apps.repoUrl, site: apps.websiteUrl,
-    version: apps.updatedAt, review: settings.value,
+    version: apps.updatedAt, review: settings.value, website: sites.value,
   }).from(apps).leftJoin(settings, and(eq(settings.isSensitive, true),
     eq(settings.key, sql`${reviewPrefix} || ${apps.id}`)))
+    .leftJoin(sites, and(eq(sites.isSensitive, true), eq(sites.key, sql`${sitePrefix} || ${apps.id}`)))
     .where(and(eq(apps.status, 'approved'),
       sql`coalesce(json_array_length(${apps.metadata}, '$.screenshots'), 0) = 0`))
     .orderBy(apps.name);
-  return rows.map(({ review, ...app }) => {
+  return rows.map(({ review, website, ...app }) => {
+    const saved = website as { site: string; urls: string[] } | null;
+    const images = app.site && saved?.site === app.site ? saved.urls : [];
     const repo = project(app.repo);
     const stored = review as Review | null;
     const current = repo && stored?.repo === repo ? stored : null;
     const pending = !!repo && (!current || !!(current.retry && current.retry <= Date.now()));
-    return { ...app, pending, failed: !!current?.retry, urls: current?.urls ?? [] };
+    return { ...app, pending, failed: !!current?.retry, urls: current?.urls ?? [], website: images };
   });
 }
 

@@ -11,7 +11,7 @@ import { findScreens, type Candidate } from '@/services/api/screenshotDiscovery'
 
 type Row = {
   id: string; name: string; repo: string | null; site: string | null; version: string;
-  urls: string[]; pending: boolean; failed: boolean;
+  urls: string[]; website: string[]; pending: boolean; failed: boolean;
 };
 const base = '/admin/app-screens';
 const load = () => http.get<Row[]>(base + '/queue');
@@ -42,7 +42,7 @@ export function ScreenReviewPage() {
 
   const groups: Record<Group, Row[]> = { Ready: [], Queued: [], Manual: [], Later: [] };
   for (const row of rows ?? []) {
-    const target = later.includes(row.id) ? 'Later' : row.urls.length || web[row.site ?? '']?.length
+    const target = later.includes(row.id) ? 'Later' : row.urls.length || row.website?.length || web[row.site ?? '']?.length
       ? 'Ready' : row.pending ? 'Queued' : 'Manual';
     groups[target].push(row);
   }
@@ -50,7 +50,8 @@ export function ScreenReviewPage() {
   const current = list.find(row => row.id === id) ?? list[0];
   const website = current?.site ? web[current.site] : undefined;
   const choices = useMemo<Candidate[]>(() => current?.urls.length
-    ? current.urls.map(url => ({ url, source: 'GitHub' })) : website ?? [], [current, website]);
+    ? current.urls.map(url => ({ url, source: 'GitHub' }))
+    : website ?? current?.website?.map(url => ({ url, source: 'Website' })) ?? [], [current, website]);
 
   async function check() {
     if (scan.current || !rows) return;
@@ -74,12 +75,15 @@ export function ScreenReviewPage() {
       setId('');
       // Only the editor's browser contacts official websites. Some sites block
       // cross-origin requests, so leave uploads available for every result.
-      const sites = [...new Set(latest.flatMap(r => r.site && !r.urls.length && !r.pending && !web[r.site] ? [r.site] : []))];
+      const sites = [...new Set(latest.flatMap(r =>
+        r.site && !r.urls.length && !r.website?.length && !r.pending && !web[r.site] ? [r.site] : []))];
       for (const [index, site] of sites.entries()) {
         if (ctrl.signal.aborted) return;
         setProgress('Checking websites · ' + (index + 1) + ' / ' + sites.length);
         const matches = await findScreens('', site, AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]));
-        if (!ctrl.signal.aborted) setWeb(old => ({ ...old, [site]: matches }));
+        if (ctrl.signal.aborted) return;
+        if (matches.length) await http.post(base + '/scan/website', { site, urls: matches.map(match => match.url) });
+        setWeb(old => ({ ...old, [site]: matches }));
       }
       if (!ctrl.signal.aborted) toast.success('Scan complete. Review the matches before publishing.');
     } catch (e) {
@@ -127,7 +131,7 @@ export function ScreenReviewPage() {
             <AdminButton key={key} variant={key === group ? 'primary' : 'secondary'} aria-pressed={key === group}
               disabled={locked} onClick={() => { setGroup(key); setId(''); }}>{key} · {groups[key].length}</AdminButton>)}
         </div>
-        {progress ? <p className="text-sm">You can stop and review completed checks at any time. Website matches stay in this tab.</p> : current ? <>
+        {progress ? <p className="text-sm">You can stop and review completed checks at any time.</p> : current ? <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <select className="min-w-0 flex-1 rounded-xl p-3 border" aria-label="App to review" value={current.id}
               style={{ background: 'var(--bg-elev-1)', borderColor: 'var(--divider)' }}

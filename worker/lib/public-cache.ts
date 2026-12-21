@@ -71,7 +71,7 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
   const scope = scopeFor(c.env.DB);
   if (c.req.path.startsWith('/api/admin/') && !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
     await next();
-    if (c.res.ok && c.req.path !== '/api/admin/app-screens/scan') {
+    if (c.res.ok && !/^\/api\/admin\/app-screens\/scan(?:\/website)?$/.test(c.req.path)) {
       scope.generation++;
       const keys = new Set(scope.keys.keys());
       // The publishing isolate may never have served the blog index.
