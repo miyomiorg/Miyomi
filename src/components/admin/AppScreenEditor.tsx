@@ -13,14 +13,22 @@ type Props = {
   onBusy: (busy: boolean) => void;
 };
 
-function Suggestion({ candidate, choose }: { candidate: Candidate; choose: (image: Blob) => void }) {
+type Pick = { url: string; blob: Blob };
+
+function Suggestion({ candidate, choose, order, full, selected }: {
+  candidate: Candidate; choose: (image: Blob) => void;
+  order: number; full: boolean; selected?: Blob;
+}) {
+  // Only reuse a previous selection on remount when paging back.
+  const cached = useRef(selected);
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>();
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12000);
     let url: string | undefined;
     let mounted = true;
-    candidateImage(candidate, ctrl.signal).then(blob => {
+    const source = cached.current ? Promise.resolve(cached.current) : candidateImage(candidate, ctrl.signal);
+    source.then(blob => {
       if (!mounted) return;
       url = URL.createObjectURL(blob);
       setImage({ blob, url });
@@ -32,9 +40,11 @@ function Suggestion({ candidate, choose }: { candidate: Candidate; choose: (imag
     };
   }, [candidate]);
   return (
-    <button type="button" disabled={!image} onClick={() => image && choose(image.blob)}>
+    <button type="button" aria-pressed={order > 0} disabled={!image || (full && !order)}
+      onClick={() => image && choose(image.blob)}>
+      {order > 0 && <b aria-hidden="true">{order}</b>}
       {image ? <img src={image.url} alt="" onError={() => setImage(null)} /> : image === null ? 'Unavailable' : 'Loading…'}
-      <span>{candidate.source} · {candidate.url.split('/').pop()?.split('?')[0]}</span>
+      <span>{candidate.source}<small>{candidate.url.split('/').pop()?.split('?')[0]}</small></span>
     </button>
   );
 }
@@ -46,11 +56,13 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
   const [busy, setBusy] = useState(false);
   const [choices, setChoices] = useState<Candidate[]>([]);
   const [offset, setOffset] = useState(0);
+  const [picked, setPicked] = useState<Pick[]>([]);
   const discovery = useRef<AbortController>();
   const [message, setMessage] = useState('');
   const current = useRef<AbortController>();
   const urls = useRef(new Set<string>());
   const slot = edit ?? items.length;
+  const remaining = edit === undefined ? maxScreens - items.length : 1;
 
   // Draft images never leave this browser until Save App.
   useEffect(() => {
@@ -68,6 +80,7 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
 
   useEffect(() => {
     setChoices([]);
+    setPicked([]);
     setMessage('');
     return () => {
       discovery.current?.abort();
@@ -77,6 +90,7 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
 
   function select(i?: number) {
     setEdit(i);
+    setPicked([]);
     setChoices([]);
     setMessage('');
   }
@@ -99,6 +113,7 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
   function discover() {
     setChoices([]);
     setOffset(0);
+    setPicked([]);
     void work('Looking for screenshots…', async ctrl => {
       const search = new AbortController();
       discovery.current = search;
@@ -107,7 +122,7 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
         const found = await findScreens(repo, site, search.signal);
         if (ctrl.signal.aborted || discovery.current !== search) return;
         setChoices(found);
-        setMessage(found.length ? 'Choose a screenshot you have permission to use.' :
+        setMessage(found.length ? 'Only select images you have permission to publish.' :
           'No accessible screenshots found. Check the links or upload your own image.');
       } finally {
         clearTimeout(timer);
@@ -116,19 +131,34 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
     });
   }
 
-  function add(blob: Blob) {
-    if (slot >= maxScreens) return;
+  function add(blobs: Blob[]) {
+    if (!blobs.length) return;
+    if (blobs.length > remaining) {
+      setMessage('Choose up to ' + remaining + (remaining === 1 ? ' image.' : ' images.'));
+      return;
+    }
     void work('Preparing WebP images…', async ctrl => {
-      const next = await prepareScreenshot(blob);
-      if (ctrl.signal.aborted) {
-        URL.revokeObjectURL(next.full);
-        URL.revokeObjectURL(next.thumb);
-        return;
+      // Decode one image at a time on phones. Commit the batch only if all succeed.
+      const batch: DraftScreen[] = [];
+      try {
+        for (const blob of blobs) {
+          batch.push(await prepareScreenshot(blob));
+          if (ctrl.signal.aborted) return;
+        }
+      } finally {
+        if (ctrl.signal.aborted || batch.length < blobs.length) {
+          for (const row of batch) {
+            URL.revokeObjectURL(row.thumb);
+            URL.revokeObjectURL(row.full);
+          }
+        }
       }
-      urls.current.add(next.thumb);
-      urls.current.add(next.full);
+      for (const row of batch) {
+        urls.current.add(row.thumb);
+        urls.current.add(row.full);
+      }
       const rows = [...items];
-      rows[slot] = next;
+      rows.splice(slot, edit === undefined ? 0 : 1, ...batch);
       onChange(rows);
       select();
       setMessage('Ready. Save App to keep your changes.');
@@ -174,29 +204,43 @@ export function AppScreenEditor({ name, repo, site, items, disabled, onChange, o
       </>}
       {slot < maxScreens ? <>
         <div className="screen-actions">
-          <button type="button" onClick={discover} disabled={!repo && !site}>
+          <button type="button" onClick={discover} disabled={!!choices.length || (!repo && !site)}>
             <Search size={17} /> {edit === undefined ? 'Find screenshots' : 'Find replacement'}
           </button>
           <button type="button" onClick={() => file.current?.click()}>
-            <ImagePlus size={17} /> {edit === undefined ? 'Upload image' : 'Replace image'}
+            <ImagePlus size={17} /> {edit === undefined ? 'Upload images' : 'Replace image'}
           </button>
         </div>
-        <input ref={file} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
-          const image = e.target.files?.[0];
+        <input ref={file} hidden type="file" multiple={remaining > 1} accept="image/jpeg,image/png,image/webp" onChange={e => {
+          const files = Array.from(e.target.files ?? []);
           e.target.value = '';
-          if (image) add(image);
+          add(files);
         }} />
         <p>Search the linked GitHub repository and website, or upload PNG, JPG or WebP up to 8 MB.</p>
       </> : <p>Select Edit to replace, reorder or remove a screenshot.</p>}
       <p role="status">{message}</p>
       {!!choices.length && <>
         <div className="screen-options">
-          {choices.slice(offset, offset + 3).map(choice => <Suggestion key={choice.url} candidate={choice} choose={add} />)}
+          {choices.slice(offset, offset + 3).map(choice => {
+            const index = picked.findIndex(item => item.url === choice.url);
+            return <Suggestion key={choice.url} candidate={choice} order={index + 1}
+              full={picked.length >= remaining} selected={picked[index]?.blob}
+              choose={blob => {
+                if (remaining === 1) { add([blob]); return; }
+                setPicked(index >= 0
+                  ? picked.filter(item => item.url !== choice.url)
+                  : [...picked, { url: choice.url, blob }]);
+              }} />;
+          })}
         </div>
+        {remaining > 1 && <button className="screen-confirm" type="button" disabled={!picked.length}
+          onClick={() => add(picked.map(item => item.blob))}>
+          {picked.length ? 'Add ' + picked.length + (picked.length === 1 ? ' screenshot' : ' screenshots') : 'Select up to ' + remaining}
+        </button>}
         <div className="screen-actions">
           {offset > 0 && <button type="button" onClick={() => setOffset(offset - 3)}>Previous images</button>}
           {offset + 3 < choices.length && <button type="button" onClick={() => setOffset(offset + 3)}>More images</button>}
-          <button type="button" onClick={() => { setChoices([]); setMessage(''); }}>Close results</button>
+          <button type="button" onClick={() => select(edit)}>Close results</button>
         </div>
       </>}
       {view !== undefined && items[view] && <ScreenshotViewer name={name || 'App'} index={view}

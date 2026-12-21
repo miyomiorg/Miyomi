@@ -16,11 +16,21 @@
 .screen-editor button:disabled { cursor: default; opacity: .55; }
 .screen-slots, .screen-options { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .screen-slots button { width: 100%; }
-.screen-slots button:first-child { padding: 0; overflow: hidden; margin-bottom: 6px; }
+.screen-slots button:first-child { padding: 0; overflow: hidden; margin-bottom: 6px; background: transparent; border: 0; }
 .screen-slots img { width: 100%; aspect-ratio: 9 / 20; max-height: 260px; object-fit: contain; }
 .screen-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .screen-actions button { flex: 1 0 auto; }
-.screen-options { grid-template-columns: repeat(auto-fit,minmax(min(124px,100%),1fr)); }
-.screen-options button { flex-direction: column; overflow-wrap: anywhere; min-width: 0; font-size: 13px; }
-.screen-options img { width: 100%; height: 190px; object-fit: contain; }
-.screen-options span { max-width: 100%; }
+.screen-options button { position: relative; flex-direction: column; min-width: 0; font-size: 13px; padding: 6px; }
+.screen-options img { width: 100%; aspect-ratio: 9/20; max-height: 224px; object-fit: contain; }
+.screen-options span { width: 100%; }
+.screen-options small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-options button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--brand-strong); }
+.screen-options b {
+  position: absolute; right: 4px; top: 4px; font-size: 14px; border-radius: 50%;
+  width: 26px; line-height: 24px; border: 1px solid var(--brand-strong);
+  color: var(--text-primary); background: var(--bg-page);
+}
+.screen-editor .screen-confirm { border-color: var(--brand-strong); color: var(--brand-strong); }
+@media (max-width: 440px) {
+  .screen-options button { padding: 4px; font-size: 12px; }
+}

@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Expand } from 'lucide-react';
 import { screenUrl, type Screenshot } from '../utils/appScreenshots';
 import './AppScreenshots.css';
 
@@ -34,7 +33,6 @@ export function AppScreenshots({ name, images }: { name: string; images: Screens
           aria-label={'Enlarge ' + (alt || name + ' screenshot') + ', ' + (i + 1) + ' of ' + items.length}>
           <img src={visible ? screenUrl(id, true) : undefined} alt={alt || ''} decoding="async"
             fetchPriority="low" onError={() => setBroken(prev => [...prev, id])} />
-          {i === 0 && <Expand aria-hidden size={24} />}
         </button>
       ))}
       {index >= 0 && <Suspense fallback={<span className="sr-only" role="status">Opening screenshot…</span>}>
