@@ -1,8 +1,36 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { discoverScreens, readmeImages } from '../worker/lib/screen-discovery';
-import { websiteImages } from '../worker/lib/screen-queue';
+import { discoverScreens, githubAttachment, readmeImages } from '../worker/lib/screen-discovery';
+import { needsCheck, queueRepo, websiteImages } from '../worker/lib/screen-queue';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('upgrades only previously unmatched results once and preserves existing website matches', () => {
+  const empty = { repo: 'owner/app', urls: [] };
+  expect(queueRepo('https://github.com/owner/app/releases')).toBe(empty.repo);
+  expect(needsCheck(empty, [])).toBe(true);
+  expect(needsCheck({ ...empty, expanded: true }, [])).toBe(false);
+  expect(needsCheck({ ...empty, retry: Date.now() + 60_000 }, [])).toBe(false);
+  expect(needsCheck(empty, ['saved'])).toBe(false);
+  expect(needsCheck({ ...empty, urls: ['saved'] }, [])).toBe(false);
+});
+
+it('recognizes GitHub image attachments, linked JPGs and labeled demos, excluding unrelated media', () => {
+  const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  const link = 'https://github.com/user-attachments/assets/' + id;
+  const raw = 'https://raw.githubusercontent.com/owner/app/HEAD/';
+  expect(readmeImages('owner/app', [
+    '![logo](' + link + ')',
+    '<img src="https://github.com/owner/app/assets/123/' + id + '" width=18%>',
+    '![Screenshot](' + link + ')',
+    '[details](phoneScreenshots/2.jpg?raw=true)',
+    '<img src="./.github/screens.gif" alt="demo">',
+    '![random](random.gif)',
+    '![home](https://unrelated.example/image.jpg)',
+  ].join('\n'))).toEqual([link, raw + 'phoneScreenshots/2.jpg', raw + '.github/screens.gif']);
+  expect(githubAttachment(link + '?query')).toBe(false);
+  expect(githubAttachment('https://user-images.githubusercontent.com/1/abc-123.png')).toBe(true);
+  expect(githubAttachment('https://user-images.githubusercontent.com/1/abc.svg')).toBe(false);
+});
 
 it('preserves only same-site HTTPS image paths without credentials, queries or fragments', () => {
   const site = 'https://reader.org';

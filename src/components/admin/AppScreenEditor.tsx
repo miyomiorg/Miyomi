@@ -45,7 +45,9 @@ function Suggestion({ candidate, choose, order, full, selected }: {
       onClick={() => image && choose(image.blob)}>
       {order > 0 && <b aria-hidden="true">{order}</b>}
       {image ? <img src={image.url} alt="" onError={() => setImage(null)} /> : image === null ? 'Unavailable' : 'Loading…'}
-      <span>{candidate.source}<small>{candidate.url.split('/').pop()?.split('?')[0]}</small></span>
+      <span>{candidate.source}<small>{candidate.url.startsWith('/api/admin/app-screens/preview/')
+        ? 'Image ' + (Number(candidate.url.split('/').pop()) + 1)
+        : candidate.url.split('/').pop()?.split('?')[0]}</small></span>
     </button>
   );
 }

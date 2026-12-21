@@ -7,7 +7,17 @@ import { discoverScreens } from './screen-discovery.ts';
 import { project } from '../../src/utils/extensionTracking.ts';
 
 export const reviewPrefix = 'screen-review:';
-type Review = { repo: string; urls: string[]; retry?: number };
+type Review = { repo: string; urls: string[]; retry?: number; expanded?: boolean };
+
+export function queueRepo(link: string | null) {
+  return project(link?.replace(/\/releases\/?$/i, ''));
+}
+
+export function needsCheck(current: Review | null, website: string[]) {
+  if (website.length || current?.urls.length) return false;
+  if (current?.retry) return current.retry <= Date.now();
+  return !current?.expanded;
+}
 
 const sitePrefix = reviewPrefix + 'site:';
 
@@ -56,10 +66,10 @@ export async function screenQueue(env: Bindings) {
   return rows.map(({ review, website, ...app }) => {
     const saved = website as { site: string; urls: string[] } | null;
     const images = app.site && saved?.site === app.site ? saved.urls : [];
-    const repo = project(app.repo);
+    const repo = queueRepo(app.repo);
     const stored = review as Review | null;
     const current = repo && stored?.repo === repo ? stored : null;
-    const pending = !!repo && (!current || !!(current.retry && current.retry <= Date.now()));
+    const pending = !!repo && needsCheck(current, images);
     return { ...app, pending, failed: !!current?.retry, urls: current?.urls ?? [], website: images };
   });
 }
@@ -71,8 +81,8 @@ export async function scanScreens(env: Bindings, batch = 3) {
   const db = createDb(env.DB);
   const jobs = (await screenQueue(env)).filter(row => row.pending).slice(0, batch);
   const records = await Promise.all(jobs.map(async app => {
-    const repo = project(app.repo)!;
-    const value: Review = { repo, urls: [] };
+    const repo = queueRepo(app.repo)!;
+    const value: Review = { repo, urls: [], expanded: true };
     try {
       value.urls = await discoverScreens(repo);
     } catch {

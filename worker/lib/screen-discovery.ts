@@ -3,23 +3,35 @@ import { project } from '../../src/utils/extensionTracking.ts';
 const raw = 'https://raw.githubusercontent.com/';
 const limit = 256 * 1024;
 
-// Only use image references inside this repository. Never request an arbitrary
-// host, follow a redirect, execute markup, or pass on a query string.
+// GitHub-hosted attachments can only be previewed by a signed-in editor.
+export function githubAttachment(url: string) {
+  return /^https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(url) ||
+    /^https:\/\/user-images\.githubusercontent\.com\/\d+\/[\w-]+\.(?:png|jpe?g|webp)$/i.test(url);
+}
+
+// Only use repository files and GitHub attachments linked by the README.
 export function readmeImages(repo: string, markdown: string) {
   const root = raw + repo + '/HEAD/';
   const urls = new Set<string>();
-  const images = /<img\b[^>]{1,1500}>|!\[[^\]\n]{0,160}\]\([^\n)]{1,650}\)/gi;
+  const images = /<img\b[^>]{1,1500}>|!?\[[^\]\n]{0,160}\]\([^\n)]{1,650}\)/gi;
   for (const [tag] of markdown.matchAll(images)) {
-    const src = (tag.startsWith('!') ? /\]\(<?([^\s>)]+)/.exec(tag) : /\ssrc\s*=\s*["']([^"']+)/i.exec(tag))?.[1];
+    const src = (tag.startsWith('<') ? /\ssrc\s*=\s*["']([^"']+)/i.exec(tag) : /\]\(<?([^\s>)]+)/.exec(tag))
+      ?.[1]?.replace(/\?raw=true$/, '');
     if (!src || src.length > 512 || /[\\?#]/.test(src)) continue;
-    const path = src.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\//i, raw + '$1/');
+    const path = src.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:blob|raw)\//i, raw + '$1/')
+      .replace(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/assets\/\d+\/([0-9a-f-]+)$/i,
+        'https://github.com/user-attachments/assets/$1');
     let url: URL;
     try { url = new URL(path.replace(/^\/(?!\/)/, ''), root); } catch { continue; }
-    if (!url.href.toLowerCase().startsWith((raw + repo + '/').toLowerCase()) ||
-        !/\.(?:png|jpe?g|webp)$/i.test(url.pathname)) continue;
+    const attachment = githubAttachment(url.href);
+    if (!attachment && (!url.href.toLowerCase().startsWith((raw + repo + '/').toLowerCase()) ||
+        !/\.(?:png|jpe?g|webp|gif)$/i.test(url.pathname))) continue;
     const text = tag.replaceAll(repo, '').toLowerCase();
-    if (/badge|logo|icon|banner|avatar|sponsor|donat|button|play.?store|app.?store|qr.?code/.test(text)) continue;
-    if (!/screen|preview|library|reader|settings|browse|history|chapter|home|detail|discover|list|player|search|gallery|mockup/.test(text)) continue;
+    if (/badge|logo|icon|banner|avatar|sponsor|donat|button|discord|removebg|qr.?code|contrib|download-|width=["']?\d{1,2}["']/.test(text)) continue;
+    const screenshot = /screen|preview|library|reader|settings|browse|history|chapter|home|detail|discover|list|player|search|gallery|mockup|showcase|sample_|(?:play_store_|light|dark|mobile)\d/.test(text);
+    const gallery = /alt=["'](?:image|profile|explore|onboard|tts)["']|!\[image\]|width=["']?(?:[2-9]\d\d|1\d{3})["']|width=["']?1[5-9]%/i.test(tag);
+    if (!screenshot && !(attachment && gallery)) continue;
+    if (/play.?store|app.?store/.test(text) && !/play_store_\d/.test(text)) continue;
     urls.add(url.href);
     if (urls.size === 6) break;
   }
@@ -52,14 +64,22 @@ export async function discoverScreens(link: string) {
   if (!repo) return [];
   const urls = await readme(repo);
   if (urls.length) return urls;
-  // Probe only conventional Fastlane filenames. Stop at the first gap.
-  for (let i = 1; i <= 3; i++) {
-    const url = raw + repo + '/HEAD/fastlane/metadata/android/en-US/images/phoneScreenshots/' + i + '.png';
+  // Bound the fallback to four HEAD requests and stop once one layout matches.
+  const folder = 'fastlane/metadata/android/en-US/images/phoneScreenshots/';
+  async function probe(path: string) {
+    const url = raw + repo + '/HEAD/' + path;
     const res = await fetch(url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(4000) });
-    if (res.status === 404) break;
+    if (res.status === 404) return false;
     if (!res.ok) throw Error('GitHub unavailable');
-    if (res.headers.get('content-type') !== 'image/png') break;
+    if (!['image/png', 'image/jpeg'].includes(res.headers.get('content-type') ?? '')) return false;
     if (Number(res.headers.get('content-length')) <= 8 * 1024 * 1024) urls.push(url);
+    return true;
   }
+  for (const suffix of ['.png', '.jpg']) {
+    if (!await probe(folder + '1' + suffix)) continue;
+    if (await probe(folder + '2' + suffix)) await probe(folder + '3' + suffix);
+    return urls;
+  }
+  await probe('.github/readme-images/screens.png');
   return urls;
 }

@@ -50,7 +50,11 @@ export function ScreenReviewPage() {
   const current = list.find(row => row.id === id) ?? list[0];
   const website = current?.site ? web[current.site] : undefined;
   const choices = useMemo<Candidate[]>(() => current?.urls.length
-    ? current.urls.map(url => ({ url, source: 'GitHub' }))
+    ? current.urls.map((url, i) => ({
+      url: url.startsWith('https://raw.githubusercontent.com/') ? url :
+        '/api/admin/app-screens/preview/' + encodeURIComponent(current.id) + '/' + i,
+      source: 'GitHub',
+    }))
     : website ?? current?.website?.map(url => ({ url, source: 'Website' })) ?? [], [current, website]);
 
   async function check() {
@@ -145,6 +149,9 @@ export function ScreenReviewPage() {
           </div>
           {!choices.length && <p className="text-sm">{current.pending ? 'Waiting for a GitHub check.' : current.failed ?
             'GitHub was unavailable. We’ll retry tomorrow.' : 'No accessible matches yet. Try a deeper search or upload your own.'}</p>}
+          {current.urls.some(url => /\.gif$/i.test(url)) && <p className="text-sm">
+            This is a still from a demo. Forks sometimes reuse demos. Check that it shows {current.name} before approving.
+          </p>}
           <AppScreenEditor key={current.id} name={current.name} repo={current.repo ?? ''} site={current.site ?? ''}
             suggestions={choices} items={items} onChange={setItems} onBusy={setBusy} disabled={saving} />
           {!!items.length && <p className="text-sm break-words">Publish {items.length} {items.length === 1 ? 'screenshot' : 'screenshots'} on {current.name}?</p>}

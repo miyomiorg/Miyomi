@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import { and, eq, sql } from 'drizzle-orm';
 import { createDb } from '../../lib/db.ts';
-import { apps } from '../../db/schema.ts';
-import { scanScreens, screenQueue, storeWebsite, websiteImages } from '../../lib/screen-queue.ts';
+import { apps, settings } from '../../db/schema.ts';
+import { queueRepo, reviewPrefix, scanScreens, screenQueue, storeWebsite, websiteImages } from '../../lib/screen-queue.ts';
+import { githubAttachment } from '../../lib/screen-discovery.ts';
 import { fail, ok, requireAdmin, requireResource, type AppEnv } from '../../lib/http.ts';
 import { articleImageExtension } from '../../lib/imgbb.ts';
 import { consumeLimit } from '../../lib/rate-limit.ts';
@@ -41,6 +42,46 @@ export const appScreensRouter = new Hono<AppEnv>();
 appScreensRouter.get('/queue', requireAdmin(), requireResource('apps', 'write'), async c => {
   c.header('Cache-Control', 'private, no-store');
   return ok(c, await screenQueue(c.env));
+});
+
+// GitHub attachments lack browser CORS headers. Resolve only an existing
+// private candidate by app and slot. Never accept a URL from a request.
+appScreensRouter.get('/preview/:id/:slot', requireAdmin(), requireResource('apps', 'write'), async c => {
+  c.header('Cache-Control', 'private, no-store');
+  const { id, slot } = c.req.param();
+  if (!/^[0-5]$/.test(slot)) return fail(c, 404, 'Unknown preview.');
+  if (!await consumeLimit(c.env.DB, c.get('adminId')!, 'screen-preview', 600, 240)) {
+    return fail(c, 429, 'Please wait before opening more previews.');
+  }
+  const [row] = await createDb(c.env.DB).select({ repo: apps.repoUrl, review: settings.value }).from(apps)
+    .innerJoin(settings, and(eq(settings.key, reviewPrefix + id), eq(settings.isSensitive, true)))
+    .where(and(eq(apps.id, id), eq(apps.status, 'approved'))).limit(1);
+  const stored = row?.review as { repo?: string; urls?: string[] } | undefined;
+  const url = stored?.urls?.[Number(slot)];
+  if (!row || !url || !githubAttachment(url) || stored?.repo !== queueRepo(row.repo)) {
+    return fail(c, 404, 'Unknown preview.');
+  }
+  try {
+    const options = { redirect: 'manual', signal: AbortSignal.timeout(9000) } as const;
+    let res = await fetch(url, options);
+    if (res.status === 302) {
+      await res.body?.cancel();
+      const cdn = new URL(res.headers.get('location') ?? '');
+      if (cdn.origin !== 'https://github-production-user-asset-6210df.s3.amazonaws.com' || cdn.username || cdn.password) {
+        return fail(c, 404, 'Unsupported preview.');
+      }
+      res = await fetch(cdn, options);
+    }
+    const type = res.headers.get('content-type')?.split(';')[0] ?? '';
+    const size = Number(res.headers.get('content-length'));
+    if (res.status !== 200 || !res.body || !/^image\/(png|jpeg|webp|gif)$/.test(type) ||
+        !(size > 0 && size <= 8 * 1024 * 1024)) {
+      await res.body?.cancel();
+      return fail(c, 404, 'Unsupported preview.');
+    }
+    return c.body(res.body, 200, { 'Content-Type': type, 'Content-Disposition': 'attachment',
+      'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
+  } catch { return fail(c, 502, 'Preview unavailable.'); }
 });
 
 appScreensRouter.post('/scan', requireAdmin(), requireResource('apps', 'write'), async c => {
