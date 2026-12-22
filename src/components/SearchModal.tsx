@@ -215,7 +215,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                       key={hint}
                       type="button"
                       onClick={() => setQuery(hint)}
-                      className="px-3 py-1 text-sm bg-[var(--chip-bg)] hover:bg-[var(--brand)] text-[var(--text-secondary)] hover:text-white rounded-lg transition-all"
+                      className="px-3 py-1 text-sm bg-[var(--chip-bg)] hover:brand-fill text-[var(--text-secondary)] rounded-lg transition-all"
                     >
                       {hint}
                     </button>

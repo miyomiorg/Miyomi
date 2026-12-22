@@ -60,6 +60,8 @@ html {
   --text-primary: #0F172A;
   --text-secondary: #475569;
   --brand: #1d4ed8;
+  --on-brand: #ffffff;
+  --on-brand-strong: #ffffff;
   --brand-rgb: 29, 78, 216;
   --brand-strong: #1e40af;
   --chip-bg: #EFF6FF;
@@ -118,6 +120,8 @@ html {
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
   --brand: #38BDF8;
+  --on-brand: #000000;
+  --on-brand-strong: #000000;
   --brand-rgb: 56, 189, 248;
   --brand-strong: #7DD3FC;
   --chip-bg: #1E293B;
@@ -357,6 +361,8 @@ html {
   --text-primary: #0c4a6e;
   --text-secondary: #334155;
   --brand: #0ea5e9;
+  --on-brand: #000000;
+  --on-brand-strong: #000000;
   --brand-rgb: 14, 165, 233;
   --brand-strong: #0284c7;
   --chip-bg: #bae6fd;
@@ -376,6 +382,8 @@ html {
   --text-primary: #e0f2fe;
   --text-secondary: #94a3b8;
   --brand: #38bdf8;
+  --on-brand: #000000;
+  --on-brand-strong: #000000;
   --brand-rgb: 56, 189, 248;
   --brand-strong: #7dd3fc;
   --chip-bg: rgba(56, 189, 248, 0.1);
@@ -396,6 +404,8 @@ html {
   --text-primary: #831843;
   --text-secondary: #9D174D;
   --brand: #EC4899;
+  --on-brand: #000000;
+  --on-brand-strong: #ffffff;
   --brand-rgb: 236, 72, 153;
   --brand-strong: #DB2777;
   --chip-bg: #FCE7F3;
@@ -415,6 +425,8 @@ html {
   --text-primary: #FDF2F8;
   --text-secondary: #F9A8D4;
   --brand: #F472B6;
+  --on-brand: #000000;
+  --on-brand-strong: #000000;
   --brand-rgb: 244, 114, 182;
   --brand-strong: #F9A8D4;
   --chip-bg: rgba(244, 114, 182, 0.1);
@@ -423,6 +435,24 @@ html {
   --bg-glass: rgba(30, 15, 25, 0.6);
   --glass-border: rgba(244, 114, 182, 0.2);
   --text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* Keep the fill and label together for selected, hover and pressed states.
+   Older browsers use the built-in palette pairs above. */
+@utility brand-fill {
+  background-color: var(--brand);
+  color: var(--on-brand);
+  @supports (color: contrast-color(red)) {
+    color: contrast-color(var(--brand));
+  }
+}
+
+@utility brand-fill-strong {
+  background-color: var(--brand-strong);
+  color: var(--on-brand-strong);
+  @supports (color: contrast-color(red)) {
+    color: contrast-color(var(--brand-strong));
+  }
 }
 
 .feature-card .feature-description {

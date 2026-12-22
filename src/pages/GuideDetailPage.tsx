@@ -164,7 +164,7 @@ export function GuideDetailPage({ slug: propSlug, onNavigate }: GuideDetailPageP
           </p>
           <button
             onClick={() => onNavigate?.('/guides')}
-            className="px-6 py-3 bg-[var(--brand)] hover:bg-[var(--brand-strong)] text-white rounded-xl transition-all font-['Inter',sans-serif]"
+            className="px-6 py-3 brand-fill hover:brand-fill-strong rounded-xl transition-all font-['Inter',sans-serif]"
             style={{ fontWeight: 600 }}
           >
             Back to Guides
@@ -364,7 +364,7 @@ export function GuideDetailPage({ slug: propSlug, onNavigate }: GuideDetailPageP
           <button
             onClick={() => setShowMobileToc(true)}
             aria-label="On this page"
-            className="lg:hidden w-14 h-14 bg-[var(--brand)] text-white rounded-full flex items-center justify-center shadow-2xl hover:scale-105 transition-transform"
+            className="lg:hidden w-14 h-14 brand-fill rounded-full flex items-center justify-center shadow-2xl hover:scale-105 transition-transform"
           >
             <List className="w-6 h-6" />
           </button>

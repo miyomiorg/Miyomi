@@ -158,7 +158,7 @@ export function BlogDetailPage({ onNavigate }: { onNavigate?: (path: string) => 
                 <div className="flex flex-col gap-2.5">
                     <button 
                         onClick={() => onNavigate ? onNavigate('/contribute') : window.location.href = '/contribute'} 
-                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-[var(--bg-elev-1)] hover:bg-[var(--brand)] hover:text-white text-[var(--text-primary)] border border-[var(--divider)] hover:border-[var(--brand)] text-[13px] font-semibold rounded-xl transition-all shadow-sm"
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-[var(--bg-elev-1)] hover:brand-fill text-[var(--text-primary)] border border-[var(--divider)] hover:border-[var(--brand)] text-[13px] font-semibold rounded-xl transition-all shadow-sm"
                     >
                         <Sparkles className="w-4 h-4" /> Submit App / Ext
                     </button>

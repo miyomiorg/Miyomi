@@ -198,7 +198,7 @@ export function FeedbackPanel({ page, onClose }: FeedbackPanelProps) {
             <button
               onClick={handleSubmit}
               disabled={!message.trim() || isSubmitting || !turnstileToken}
-              className="flex items-center justify-center rounded-xl bg-[var(--brand)] px-5 py-2 font-['Inter',sans-serif] text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex items-center justify-center rounded-xl brand-fill px-5 py-2 font-['Inter',sans-serif] text-sm font-semibold transition-colors hover:brand-fill-strong disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? 'Sending...' : 'Send Feedback'}
               <Send className="h-4 w-4 ml-2" />

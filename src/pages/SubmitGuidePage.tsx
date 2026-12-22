@@ -271,7 +271,7 @@ export function SubmitGuidePage({ onNavigate }: SubmitGuidePageProps) {
           <button
             type="submit"
             disabled={submitting || !turnstileToken}
-            className="w-full sm:w-auto flex items-center justify-center px-8 py-3.5 bg-[var(--brand)] text-white font-medium rounded-xl hover:bg-[var(--brand-strong)] transition-all shadow-lg shadow-[var(--brand)]/20 disabled:opacity-50 disabled:cursor-not-allowed min-w-[200px]"
+            className="w-full sm:w-auto flex items-center justify-center px-8 py-3.5 brand-fill font-medium rounded-xl hover:brand-fill-strong transition-all shadow-lg shadow-[var(--brand)]/20 disabled:opacity-50 disabled:cursor-not-allowed min-w-[200px]"
           >
             {submitting ? (
               <Loader2 className="w-5 h-5 animate-spin" />

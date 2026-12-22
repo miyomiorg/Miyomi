@@ -59,7 +59,7 @@ export function ShareModal({ isOpen, onClose, title, url }: ShareModalProps) {
               </div>
               <button 
                 onClick={handleCopy}
-                className="flex items-center justify-center p-2 rounded-lg bg-[var(--brand)] text-white hover:bg-[var(--brand-strong)] transition-colors shrink-0"
+                className="flex items-center justify-center p-2 rounded-lg brand-fill hover:brand-fill-strong transition-colors shrink-0"
               >
                 {copied ? <CheckCircle2 className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
               </button>

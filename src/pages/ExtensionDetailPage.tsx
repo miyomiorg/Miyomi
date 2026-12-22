@@ -199,7 +199,7 @@ export function ExtensionDetailPage({ extensionId, detail, onNavigate }: Extensi
           </p>
           <button
             onClick={handleBackClick}
-            className="px-6 py-3 bg-[var(--brand)] hover:bg-[var(--brand-strong)] text-white rounded-xl transition-all font-['Inter',sans-serif]"
+            className="px-6 py-3 brand-fill hover:brand-fill-strong rounded-xl transition-all font-['Inter',sans-serif]"
             style={{ fontWeight: 600 }}
           >
             Explore Extensions

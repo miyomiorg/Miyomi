@@ -73,7 +73,12 @@ it('renders guides without waiting for the notice settings request', async () =>
   // Short placeholder fits phone widths; the full description lives in aria-label.
   expect(container.querySelector('input')?.getAttribute('placeholder')).toBe('Search guides…');
   expect(container.querySelector('input')?.getAttribute('aria-label')).toBe('Search guides by title, summary, or keywords');
-  expect(container.textContent).toContain('All Guides (1)');
+  const selected = Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'All Guides (1)');
+  expect(selected?.classList.contains('brand-fill')).toBe(true);
+  const category = selected?.nextElementSibling as HTMLButtonElement;
+  await act(async () => category.click());
+  expect(category.classList.contains('brand-fill')).toBe(true);
+  expect(category.querySelector('span')?.classList.contains('text-inherit')).toBe(true);
   expect(container.textContent).toContain('Install Guide');
   expect(container.textContent).toContain('Setup');
   expect(container.querySelector('.animate-spin')).toBeNull();

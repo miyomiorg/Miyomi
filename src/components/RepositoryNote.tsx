@@ -78,7 +78,7 @@ export function RepositoryNote({ id, note, severity, sticky: initialSticky = fal
             Sticky (always visible, no dismiss "x")
           </label>
           <p className="text-xs text-[var(--text-secondary)]">Everyone can read this notice. Clear the text and save to remove it.</p>
-          <button type="button" onClick={save} disabled={saving} className="rounded bg-[var(--brand)] px-4 py-2 text-white">{saving ? 'Saving…' : 'Save notice'}</button>
+          <button type="button" onClick={save} disabled={saving} className="rounded brand-fill px-4 py-2">{saving ? 'Saving…' : 'Save notice'}</button>
         </div> : <div><p className="mb-2 text-sm font-semibold">{savedStyle.label}</p><p className="whitespace-pre-wrap break-words">{saved.text}</p></div>}
       </DialogContent>
     </Dialog>

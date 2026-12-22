@@ -155,7 +155,7 @@ export function ReportModal({ isOpen, onClose, targetType, targetId, targetName,
                   </div>
                   <h3 className="text-xl font-bold text-[var(--text-primary)] mb-2">Report Submitted</h3>
                   <p className="text-[var(--text-secondary)] mb-6">Thank you for helping keep Miyomi safe and accurate. Our moderators will review this shortly.</p>
-                  <button onClick={handleClose} className="px-6 py-2.5 rounded-xl bg-[var(--brand)] text-white font-medium hover:bg-[var(--brand-strong)] transition-colors">
+                  <button onClick={handleClose} className="px-6 py-2.5 rounded-xl brand-fill font-medium hover:brand-fill-strong transition-colors">
                     Close
                   </button>
                 </div>

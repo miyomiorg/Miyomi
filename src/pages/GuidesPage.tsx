@@ -231,7 +231,7 @@ export function GuidesPage({ onNavigate }: GuidesPageProps) {
             <button
               onClick={() => setActiveCategoryId('all')}
               className={`flex-shrink-0 px-4 py-2 rounded-full font-['Inter',sans-serif] text-sm font-medium transition-all ${activeCategoryId === 'all'
-                ? 'bg-[var(--brand)] text-white shadow-md'
+                ? 'brand-fill shadow-md'
                 : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--chip-bg)] hover:text-[var(--text-primary)] border border-[var(--divider)]'
                 }`}
             >
@@ -243,12 +243,12 @@ export function GuidesPage({ onNavigate }: GuidesPageProps) {
                 key={category.id}
                 onClick={() => setActiveCategoryId(category.id)}
                 className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full font-['Inter',sans-serif] text-sm font-medium transition-all ${activeCategoryId === category.id
-                  ? 'bg-[var(--brand)] text-white shadow-md'
+                  ? 'brand-fill shadow-md'
                   : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--chip-bg)] hover:text-[var(--text-primary)] border border-[var(--divider)]'
                   }`}
               >
                 {category.title}
-                <span className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] ${activeCategoryId === category.id ? 'bg-white/20 text-white' : 'bg-[var(--bg-elev-1)] text-[var(--text-secondary)]'
+                <span className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] ${activeCategoryId === category.id ? 'ring-1 ring-current/30 text-inherit' : 'bg-[var(--bg-elev-1)] text-[var(--text-secondary)]'
                   }`}>
                   {category.guides.length}
                 </span>
@@ -346,7 +346,7 @@ export function GuidesPage({ onNavigate }: GuidesPageProps) {
             <div className="flex flex-wrap items-center justify-center gap-4">
               <button
                 onClick={() => { setSearchQuery(''); setActiveCategoryId('all'); }}
-                className="px-6 py-2 bg-[var(--brand)] text-white font-medium rounded-xl hover:bg-[var(--brand-strong)] transition-colors"
+                className="px-6 py-2 brand-fill font-medium rounded-xl hover:brand-fill-strong transition-colors"
               >
                 Clear Search
               </button>
