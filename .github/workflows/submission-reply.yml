@@ -1,0 +1,73 @@
+name: Directory submission guidance
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency:
+  group: directory-submission-${{ github.event.issue.number || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Reply to new directory submissions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import assert from 'node:assert/strict';
+          function isSubmission(issue) {
+            const title = (issue.title || '').trim();
+            const body = issue.body || '';
+            const labels = (issue.labels || []).map(l => typeof l === 'string' ? l : l.name || '');
+            if (issue.user?.type === 'Bot' || issue.pull_request) return false;
+            if (labels.some(l => /\b(?:bug|security|bug report|broken link|outdated info)\b/i.test(l))) return false;
+            if (/\b(?:bug|crash|crashes|broken|not working|unreadable|error|outdated|incorrect|fix|regression|security|vulnerability)\b/i.test(title) || /^(?:\[?update\]?|catalog audit|comprehensive audit)\b/i.test(title)) return false;
+            if (labels.some(l => /^(?:directory submission|resource submission|app submission|extension submission|app request|listing request|new listing)$/i.test(l))) return true;
+            if (/^#{1,6}\s*Resource submission\b/im.test(body)) return true;
+            return /^(?:\[[^\]]+\]\s*)?(?:directory|resource|app(?:lication)?|extension|guide|link|website)(?: listing)?\s+submission\s*[:\-–—]/i.test(title)
+              || /^(?:\[suggestion\]\s*:?\s*)?(?:\d+\s+)?missing\s+(?:active\s+)?(?:apps?|applications?|extensions?|extension repositor(?:y|ies)|entries|listings|links|projects)\b/i.test(title)
+              || /^directory:\s*\d+\s+(?:known\s+)?projects?\s+(?:are\s+)?not listed\b/i.test(title)
+              || /^curated catalog of missing (?:active )?(?:applications|apps|extensions)\b/i.test(title)
+              || /^(?:\[(?:app|extension|listing) request\]|(?:app|extension|listing) request)\s*[:\-–—]?/i.test(title)
+              || /^(?:add|suggest|submit|request)\s+(?:(?:a|an|new)\s+)?(?:app(?:lication)?|extension|listing|resource|website|link)\b/i.test(title)
+              || /^add\s+.+\b(?:manga|anime|manhwa|novel)\s+(?:reading\s+)?(?:app|reader|extension)\b/i.test(title)
+              || /^提交网站[:：]/.test(title);
+          }
+          if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+            for (const title of ['Directory submission: Nessu (app)', 'Directory submission: Yakuyomi (app)', '[Suggestion]: 4 missing entries', 'Directory: 7 known projects are not listed', '提交网站：vivyTV', 'Curated catalog of missing active applications', 'Missing active extension repositories', 'Add tsuki a manga reading app', 'Add app: NewReader', 'Extension submission: Test']) assert.equal(isSubmission({ title }), true, title);
+            for (const title of ['[Bug]: light mode - page content is unreadable (contrast)', 'Catalog audit: broken URLs', 'Update Project Nox & add missing repo', 'Comprehensive bug audit', 'App submission button not working', 'New feature request: searchable tabs', 'Broken link for Reader', 'Security vulnerability in app', 'mistake']) assert.equal(isSubmission({ title }), false, title);
+            assert.equal(isSubmission({ title: 'Directory submission: Test', user: { type: 'Bot' } }), false);
+            assert.equal(isSubmission({ title: 'Directory submission: Test', labels: [{ name: 'bug' }] }), false);
+            console.log('21 classifier tests passed. No comments posted.');
+            process.exit(0);
+          }
+          const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          if (event.action !== 'opened' || !event.issue || !isSubmission(event.issue)) {
+            console.log('Not a new directory submission; skipping.');
+            process.exit(0);
+          }
+          const number = event.issue.number;
+          if (!Number.isSafeInteger(number) || number < 1 || process.env.GITHUB_REPOSITORY !== 'miyomiorg/Miyomi') throw new Error('Unexpected issue or repository');
+          const marker = '<!-- miyomi-directory-submission-reply-v1 -->';
+          const body = marker + '\nThanks for the submission! For new app, extension, or link suggestions, please use the [Contribute page on Miyomi](https://miyomi.app/contribute) instead of opening a GitHub issue. The form sends your submission directly to our admin review dashboard, where we can review it, track it, and check for duplicates. GitHub issues are still welcome for bugs, broken links, and corrections to existing listings. Thank you!';
+          const url = 'https://api.github.com/repos/miyomiorg/Miyomi/issues/' + number + '/comments';
+          const headers = { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' };
+          for (let page = 1; ; page++) {
+            const response = await fetch(url + '?per_page=100&page=' + page, { headers });
+            if (!response.ok) throw new Error('Comment check failed: ' + response.status);
+            const comments = await response.json();
+            if (comments.some(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker))) {
+              console.log('Submission reply already exists; skipping.');
+              process.exit(0);
+            }
+            if (comments.length < 100) break;
+          }
+          const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ body }) });
+          if (!response.ok) throw new Error('Comment post failed: ' + response.status);
+          console.log('Submission guidance posted.');
+          NODE
