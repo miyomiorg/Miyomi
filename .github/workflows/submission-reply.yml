@@ -38,12 +38,97 @@ jobs:
               || /^add\s+.+\b(?:manga|anime|manhwa|novel)\s+(?:reading\s+)?(?:app|reader|extension)\b/i.test(title)
               || /^提交网站[:：]/.test(title);
           }
+          const marker = '<!-- miyomi-directory-submission-reply-v1 -->';
+          const closeMarker = '<!-- miyomi-directory-submission-close-v2 -->';
+          const body = marker + '\n' + closeMarker + '\nThanks for the submission! For new app, extension, or link suggestions, please use the [Contribute page on Miyomi](https://miyomi.app/contribute) instead of opening a GitHub issue. The form sends your submission directly to our admin review dashboard, where we can review it, track it, and check for duplicates. GitHub issues are still welcome for bugs, broken links, and corrections to existing listings. Thank you! This issue will be closed because new directory submissions belong in the form.';
+          function canClose(issue) {
+            return isSubmission(issue) && issue.state === 'open' && issue.state_reason !== 'reopened'
+              && !/\b(?:broken links?|not working|unreadable|crash(?:es|ing)?|regression|security vulnerability|outdated (?:information|listing|description|link)|incorrect (?:information|listing|description|link)|existing listing|update (?:the |an? )?(?:existing|current) (?:app|extension|listing))\b/i.test(issue.body || '');
+          }
+          async function replyAndClose(number, headers, request = fetch) {
+            const url = 'https://api.github.com/repos/miyomiorg/Miyomi/issues/' + number;
+            const commentsUrl = url + '/comments';
+            async function currentIssue() {
+              const response = await request(url, { headers });
+              if (!response.ok) throw new Error('Issue check failed: ' + response.status);
+              return response.json();
+            }
+            if (!canClose(await currentIssue())) return 'skipped';
+            let alreadyReplied = false;
+            for (let page = 1; ; page++) {
+              const response = await request(commentsUrl + '?per_page=100&page=' + page, { headers });
+              if (!response.ok) throw new Error('Comment check failed: ' + response.status);
+              const comments = await response.json();
+              const existing = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker));
+              if (existing.some(comment => comment.body.includes(closeMarker))) {
+                alreadyReplied = true;
+                break;
+              }
+              if (existing.length) return 'legacy reply exists; skipping';
+              if (comments.length < 100) break;
+            }
+            if (!alreadyReplied) {
+              const response = await request(commentsUrl, { method: 'POST', headers, body: JSON.stringify({ body }) });
+              if (!response.ok) throw new Error('Comment post failed: ' + response.status);
+            }
+            if (!canClose(await currentIssue())) return 'issue changed; left open';
+            const response = await request(url, { method: 'PATCH', headers, body: JSON.stringify({ state: 'closed', state_reason: 'not_planned' }) });
+            if (!response.ok) throw new Error('Issue close failed: ' + response.status);
+            return alreadyReplied ? 'existing guidance verified; closed' : 'submission guidance posted; closed';
+          }
           if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
             for (const title of ['Directory submission: Nessu (app)', 'Directory submission: Yakuyomi (app)', '[Suggestion]: 4 missing entries', 'Directory: 7 known projects are not listed', '提交网站：vivyTV', 'Curated catalog of missing active applications', 'Missing active extension repositories', 'Add tsuki a manga reading app', 'Add app: NewReader', 'Extension submission: Test']) assert.equal(isSubmission({ title }), true, title);
             for (const title of ['[Bug]: light mode - page content is unreadable (contrast)', 'Catalog audit: broken URLs', 'Update Project Nox & add missing repo', 'Comprehensive bug audit', 'App submission button not working', 'New feature request: searchable tabs', 'Broken link for Reader', 'Security vulnerability in app', 'mistake']) assert.equal(isSubmission({ title }), false, title);
             assert.equal(isSubmission({ title: 'Directory submission: Test', user: { type: 'Bot' } }), false);
             assert.equal(isSubmission({ title: 'Directory submission: Test', labels: [{ name: 'bug' }] }), false);
-            console.log('21 classifier tests passed. No comments posted.');
+            const openIssue = { title: 'Directory submission: Test', state: 'open' };
+            const botReply = { user: { login: 'github-actions[bot]' }, body: marker + closeMarker };
+            function mock({ issue = openIssue, after = issue, comments = [], postOk = true, closeOk = true } = {}) {
+              let reads = 0;
+              const calls = [];
+              const request = async (url, options) => {
+                const method = options.method || 'GET';
+                const action = method === 'GET' ? (url.includes('/comments?') ? 'comments' : 'issue') : method;
+                calls.push(action);
+                if (action === 'issue') return { ok: true, json: async () => reads++ ? after : issue };
+                if (action === 'comments') return { ok: true, json: async () => comments };
+                if (action === 'POST') {
+                  assert.ok(JSON.parse(options.body).body.includes(closeMarker));
+                  return { ok: postOk, status: 403 };
+                }
+                assert.equal(action, 'PATCH');
+                assert.deepEqual(JSON.parse(options.body), { state: 'closed', state_reason: 'not_planned' });
+                return { ok: closeOk, status: 403 };
+              };
+              return { calls, request };
+            }
+            let m = mock();
+            assert.equal(await replyAndClose(1, {}, m.request), 'submission guidance posted; closed');
+            assert.deepEqual(m.calls, ['issue', 'comments', 'POST', 'issue', 'PATCH']);
+            m = mock({ postOk: false });
+            await assert.rejects(replyAndClose(1, {}, m.request), /Comment post failed/);
+            assert.deepEqual(m.calls, ['issue', 'comments', 'POST']);
+            m = mock({ comments: [botReply] });
+            assert.equal(await replyAndClose(1, {}, m.request), 'existing guidance verified; closed');
+            assert.deepEqual(m.calls, ['issue', 'comments', 'issue', 'PATCH']);
+            m = mock({ comments: [{ user: { login: 'someone' }, body: marker + closeMarker }] });
+            await replyAndClose(1, {}, m.request);
+            assert.deepEqual(m.calls, ['issue', 'comments', 'POST', 'issue', 'PATCH']);
+            m = mock({ comments: [{ user: { login: 'github-actions[bot]' }, body: marker }] });
+            assert.equal(await replyAndClose(1, {}, m.request), 'legacy reply exists; skipping');
+            assert.deepEqual(m.calls, ['issue', 'comments']);
+            m = mock({ closeOk: false });
+            await assert.rejects(replyAndClose(1, {}, m.request), /Issue close failed/);
+            assert.deepEqual(m.calls, ['issue', 'comments', 'POST', 'issue', 'PATCH']);
+            for (const issue of [{ ...openIssue, state: 'closed' }, { ...openIssue, state_reason: 'reopened' }, { ...openIssue, title: 'Broken link for Reader' }, { ...openIssue, body: 'This link is not working' }, { ...openIssue, labels: [{ name: 'bug' }] }, { ...openIssue, title: 'Update an existing listing' }]) {
+              m = mock({ issue });
+              assert.equal(await replyAndClose(1, {}, m.request), 'skipped');
+              assert.deepEqual(m.calls, ['issue']);
+            }
+            m = mock({ after: { ...openIssue, labels: [{ name: 'bug' }] } });
+            assert.equal(await replyAndClose(1, {}, m.request), 'issue changed; left open');
+            assert.deepEqual(m.calls, ['issue', 'comments', 'POST', 'issue']);
+            console.log('21 classifier tests and 13 close-sequence scenarios passed. No comments posted or issues closed.');
             process.exit(0);
           }
           const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
@@ -53,21 +138,6 @@ jobs:
           }
           const number = event.issue.number;
           if (!Number.isSafeInteger(number) || number < 1 || process.env.GITHUB_REPOSITORY !== 'miyomiorg/Miyomi') throw new Error('Unexpected issue or repository');
-          const marker = '<!-- miyomi-directory-submission-reply-v1 -->';
-          const body = marker + '\nThanks for the submission! For new app, extension, or link suggestions, please use the [Contribute page on Miyomi](https://miyomi.app/contribute) instead of opening a GitHub issue. The form sends your submission directly to our admin review dashboard, where we can review it, track it, and check for duplicates. GitHub issues are still welcome for bugs, broken links, and corrections to existing listings. Thank you!';
-          const url = 'https://api.github.com/repos/miyomiorg/Miyomi/issues/' + number + '/comments';
           const headers = { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' };
-          for (let page = 1; ; page++) {
-            const response = await fetch(url + '?per_page=100&page=' + page, { headers });
-            if (!response.ok) throw new Error('Comment check failed: ' + response.status);
-            const comments = await response.json();
-            if (comments.some(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker))) {
-              console.log('Submission reply already exists; skipping.');
-              process.exit(0);
-            }
-            if (comments.length < 100) break;
-          }
-          const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ body }) });
-          if (!response.ok) throw new Error('Comment post failed: ' + response.status);
-          console.log('Submission guidance posted.');
+          console.log(await replyAndClose(number, headers));
           NODE
