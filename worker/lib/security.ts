@@ -51,6 +51,7 @@ export const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
     res = new Response(res.body, res);
   }
   for (const [name, value] of Object.entries(COMMON_HEADERS)) res.headers.set(name, value);
+  if (c.req.path.startsWith('/api/discussion/callback/')) res.headers.set('Referrer-Policy', 'no-referrer');
   if ((res.headers.get('Content-Type') ?? '').includes('text/html')) {
     res.headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   }

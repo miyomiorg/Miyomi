@@ -228,6 +228,55 @@ refuse to run against any other host.
 
 ---
 
+## Listing discussions
+
+Use an isolated D1 database and HTTPS origin for staging. The standard branch
+preview shares production D1 and is unsuitable for writing test comments.
+`npm run verify:security` runs the Worker with disposable SQLite and mocked
+OAuth and Turnstile responses. It never signs in to a real provider.
+
+### Release checklist for the Worker owner
+
+1. Check that Wrangler is connected to the account hosting `miyomi`, that
+   `miyomi-db` matches the binding in `wrangler.toml`, and that
+   `npx wrangler d1 migrations list miyomi-db --remote` shows only the expected
+   migration. Check the recovery point before applying `npm run d1:migrate:remote`.
+   Confirm `0011_listing_comments.sql` was applied. It adds four tables and indexes.
+2. Register confidential web clients with these exact return URLs for production.
+   Use separate credentials and hostnames for testing.
+
+| Provider | Redirect URL | Worker bindings |
+| --- | --- | --- |
+| [Google](https://console.cloud.google.com/auth/clients) | `https://miyomi.app/api/discussion/callback/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| [Discord](https://discord.com/developers/applications) | `https://miyomi.app/api/discussion/callback/discord` | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
+| [AniList](https://anilist.co/settings/developer) | `https://miyomi.app/api/discussion/callback/anilist` | `ANILIST_CLIENT_ID`, `ANILIST_CLIENT_SECRET` |
+| [Disqus](https://disqus.com/api/applications/) | `https://miyomi.app/api/discussion/callback/disqus` | `DISQUS_CLIENT_ID` (public API key), `DISQUS_CLIENT_SECRET` (secret key) |
+
+3. Enable OAuth on the Disqus client and trust `miyomi.app`. Confirm the
+   provider returns state and a stable account ID with its authorization
+   code flow. AniList uses Viewer.id and may ask for broader consent.
+   Review each consent screen. Provider tokens are discarded after identification.
+4. Store all eight bindings as Worker secrets, plus `COMMENTS_SECRET`
+   (generate a new random 32-byte secret encoded as hex, independent of
+   `SESSION_SECRET`). Keep it stable. Changing it changes reader identities,
+   breaks ownership continuity and resets the association with existing bans.
+   Use Cloudflare's encrypted secrets UI or `npx wrangler secret put NAME`
+   interactively. Never use a VITE_ prefix or commit credentials. Confirm
+   `SITE_URL`, `VITE_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are for
+   this host. Only configured providers are offered.
+5. Before release, run both type checks, `npx vitest run`, `npm run verify:security`,
+   `npm run verify:cron` and the release build. Test all four real provider
+   returns and cancelled sign-in on staging. Verify draft restoration,
+   logout, post/edit/delete, replies, reports and Turnstile there.
+   Deploy via the normal workflow below after checks pass. On production,
+   check an approved app and extension read-only, the sign-in options,
+   and `/admin/comments` with a two-factor protected administrator.
+6. Moderators need Reports read access for the queue and Reports write
+   access to hide, restore or dismiss. Admins can block participation per
+   reader account. A block leaves existing posts visible until hidden.
+   Roll back to the previous Worker version if needed. Keep the additive
+   tables and identity secret intact.
+
 ## ☁️ Deployment
 
 The production D1 database and Worker are live on `miyomi.app`; deployment is

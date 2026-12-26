@@ -817,3 +817,51 @@ export const ratings = sqliteTable('ratings', {
   check('ratings_score', sql`${t.score} IN (1, 2, 3, 4, 5)`),
   check('ratings_type', sql`${t.itemType} IN ('app', 'extension')`),
 ]);
+
+// Public readers have no connection to admin accounts. Identity is a keyed
+// digest of provider + subject. Never persist OAuth tokens or profile data.
+export const readers = sqliteTable('comment_readers', {
+  id: text('id').primaryKey(),
+  identity: text('identity').notNull().unique(),
+  banned: integer('banned', { mode: 'boolean' }).notNull().default(false),
+});
+
+export const readerSessions = sqliteTable('comment_sessions', {
+  digest: text('digest').primaryKey(),
+  reader: text('reader').notNull().references(() => readers.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  expires: integer('expires').notNull(),
+}, t => [index('comment_expiry').on(t.expires), index('reader_sessions').on(t.reader)]);
+
+export const comments = sqliteTable('comments', {
+  id: text('id').primaryKey(),
+  appId: text('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+  extensionId: text('extension_id').references(() => extensions.id, { onDelete: 'cascade' }),
+  reader: text('reader').notNull().references(() => readers.id),
+  parent: text('parent').references((): import('drizzle-orm/sqlite-core').AnySQLiteColumn => comments.id, { onDelete: 'cascade' }),
+  topic: text('topic').notNull(),
+  body: text('body').notNull(),
+  hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+  solution: integer('solution', { mode: 'boolean' }).notNull().default(false),
+  createdAt: ts('created_at'),
+  editedAt: tsN('edited_at'),
+}, t => [
+  check('one_listing', sql`(${t.appId} is null) <> (${t.extensionId} is null)`),
+  check('valid_comment', sql`length(${t.body}) between 1 and 600`),
+  index('app_discussion').on(t.appId, t.parent, t.hidden, t.createdAt),
+  index('extension_discussion').on(t.extensionId, t.parent, t.hidden, t.createdAt),
+  index('thread_replies').on(t.parent, t.hidden, t.solution),
+  index('comment_author').on(t.reader, t.createdAt),
+  index('recent_comments').on(t.createdAt),
+  uniqueIndex('one_solution').on(t.parent).where(sql`${t.solution} = 1`),
+]);
+
+export const commentFeedback = sqliteTable('comment_feedback', {
+  commentId: text('comment_id').notNull().references(() => comments.id, { onDelete: 'cascade' }),
+  reader: text('reader').notNull().references(() => readers.id),
+  kind: text('kind', { enum: ['helpful', 'report'] }).notNull(),
+  createdAt: ts('created_at'),
+}, t => [
+  primaryKey({ columns: [t.commentId, t.kind, t.reader] }),
+  index('comment_reports').on(t.kind, t.commentId),
+]);

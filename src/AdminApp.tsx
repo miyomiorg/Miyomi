@@ -26,6 +26,7 @@ const AdminBlogPostEditorPage = lazyPage(() => import('./pages/admin/AdminBlogPo
 const AdminSubmissionsPage = lazyPage(() => import('./pages/admin/AdminSubmissionsPage'), 'AdminSubmissionsPage');
 const AdminGuideSubmissionsPage = lazyPage(() => import('./pages/admin/AdminGuideSubmissionsPage'), 'AdminGuideSubmissionsPage');
 const AdminRatingsPage = lazyPage(() => import('./pages/admin/AdminRatingsPage'), 'AdminRatingsPage');
+const AdminCommentsPage = lazyPage(() => import('./pages/admin/AdminCommentsPage'), 'AdminCommentsPage');
 const AdminNoticesPage = lazyPage(() => import('./pages/admin/AdminNoticesPage'), 'AdminNoticesPage');
 const AdminDonationsPage = lazyPage(() => import('./pages/admin/AdminDonationsPage'), 'AdminDonationsPage');
 const AdminThemesPage = lazyPage(() => import('./pages/admin/AdminThemesPage'), 'AdminThemesPage');
@@ -75,6 +76,7 @@ export default function AdminApp() {
           <Route path="feedbacks" element={<AdminFeedbacksPage />} />
           <Route path="likes" element={<Navigate to="/admin/ratings" replace />} />
           <Route path="ratings" element={<AdminRatingsPage />} />
+          <Route path="comments" element={<AdminCommentsPage />} />
           <Route path="compat-groups" element={<AdminCompatGroupsPage />} />
           <Route path="notices" element={<AdminNoticesPage />} />
           <Route path="donations" element={<AdminDonationsPage />} />

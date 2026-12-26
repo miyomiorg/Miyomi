@@ -48,6 +48,7 @@ const navSections: NavSection[] = [
       { path: '/admin/guide-submissions', label: 'Community Guides', icon: BookOpen },
       { path: '/admin/edit-suggestions', label: 'Edits', icon: PenTool },
       { path: '/admin/reports', label: 'Reports', icon: Flag },
+      { path: '/admin/comments', label: 'Comments', icon: MessageSquare },
       { path: '/admin/feedbacks', label: 'Feedbacks', icon: MessageSquare },
     ]
   },
@@ -101,6 +102,7 @@ export function AdminLayout() {
     '/admin/guide-submissions': 'guide_submissions',
     '/admin/edit-suggestions': 'edit_suggestions',
     '/admin/reports': 'reports',
+    '/admin/comments': 'reports',
     '/admin/feedbacks': 'feedbacks',
     '/admin/ratings': 'likes',
     '/admin/notices': 'notices',

@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { app } from '../worker/index.ts';
+import type { Bindings } from '../worker/env';
+
+// Called only by verify-security against disposable in-memory SQLite.
+export async function verifyDiscussion(base: Bindings, admin: string) {
+  const env = { ...base, COMMENTS_SECRET: 'test-only'.repeat(5), TURNSTILE_SECRET_KEY: 'test',
+    VITE_TURNSTILE_SITE_KEY: 'test' };
+  const origin = env.SITE_URL;
+  const a = '/api/discussion/app/app-1', e = '/api/discussion/extension/ext-1';
+  const moderation = '/api/admin/comments';
+  const send = (path: string, cookie = '', data?: object, source = origin) =>
+    app.request(origin + path, { method: data ? 'POST' : 'GET',
+      headers: { Cookie: cookie, Origin: source, 'Content-Type': 'application/json' },
+      body: data ? JSON.stringify(data) : undefined }, env, { waitUntil() {} } as ExecutionContext);
+  const read = async (path: string, cookie = '', data?: object) => {
+    const res = await send(path, cookie, data);
+    assert(res.ok, path + ' ' + res.status + ' ' + (res.ok ? '' : await res.text()));
+    assert.match(res.headers.get('cache-control') || '', /no-store/);
+    return (await res.json<any>()).data;
+  };
+  assert.equal((await read(a)).enabled, false);
+  const oldFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const host = new URL(String(url)).hostname;
+    if (host === 'challenges.cloudflare.com')
+      return Response.json({ success: init?.body?.toString().includes('response=verified'), action: 'discussion', hostname: 'miyomi.test' });
+    if (host === 'graphql.anilist.co') return Response.json({ data: { Viewer: { id: 123 } } });
+    if (host === 'openidconnect.googleapis.com') return Response.json({ sub: '123' });
+    if (String(url).endsWith('/@me')) return Response.json({ id: '123' });
+    assert.match(host, /^(oauth2.googleapis.com|discord.com|anilist.co|disqus.com)$/);
+    return Response.json({ access_token: 'fixture', user_id: '123' });
+  };
+  try {
+    const cookies: string[] = [];
+    for (const name of ['google', 'discord', 'anilist', 'disqus']) {
+      Object.assign(env, { [name.toUpperCase() + '_CLIENT_ID']: 'client', [name.toUpperCase() + '_CLIENT_SECRET']: 'secret' });
+      const start = await send('/api/discussion/login/' + name, '', { type: 'app', id: 'app-1' });
+      assert.equal(start.status, 200);
+      const auth = new URL((await start.json<any>()).data.url);
+      const state = auth.searchParams.get('state');
+      assert(state && !auth.searchParams.has('client_secret'));
+      const flow = start.headers.get('set-cookie')!.split(';')[0];
+      const path = '/api/discussion/callback/' + name + '?code=test&state=';
+      assert.equal((await send(path + 'invalid', flow)).status, 400);
+      const result = await send(path + state, flow);
+      assert.equal(result.status, 303);
+      assert.equal(result.headers.get('location'), '/software/app#discussion');
+      const session = result.headers.getSetCookie().find(v => v.startsWith('__Host-miyomi-reader='))!;
+      assert.match(session, /HttpOnly.*Secure/);
+      cookies.push(session.split(';')[0]);
+    }
+    const [author, helper] = cookies;
+    assert.notEqual((await read(a, author)).viewer.alias, (await read(a, helper)).viewer.alias);
+    const create = { action: 'create', topic: 'Question', body: 'Any tips?', token: 'verified' };
+    assert.equal((await send(a, '', create)).status, 401);
+    assert.equal((await send(a, author, create, 'https://other.test')).status, 403);
+    assert.equal((await send(a, author, { ...create, token: '' })).status, 403);
+    await read(a, author, create);
+    assert.equal((await send(a, author, create)).status, 429);
+    await read(e, helper, { ...create, body: 'Extension question' });
+    const [post] = (await read(a, author)).items;
+    assert(post.mine && !post.reader && !post.identity);
+    const commentId = post.id;
+    assert.equal((await send(a, helper, { action: 'edit', commentId, body: 'No' })).status, 403);
+    assert.equal((await send(e, helper, { ...create, parent: commentId })).status, 404);
+    await read(a, helper, { ...create, parent: commentId, body: 'Check the guide.' });
+    await read(a, helper, { action: 'helpful', commentId });
+    await read(a, helper, { action: 'helpful', commentId });
+    const [voted] = (await read(a, helper)).items;
+    assert.equal(voted.replies, 1);
+    assert.equal(voted.helpful, 1);
+    assert(voted.liked && !voted.mine);
+    assert(!(await read(a)).items[0].liked);
+    const reply = (await read(a + '?parent=' + commentId, author)).items[0];
+    await read(a, author, { action: 'solution', commentId: reply.id, value: true });
+    assert((await read(a)).items[0].solved);
+    await read(a, helper, { action: 'report', commentId });
+    assert.equal((await send(moderation, author)).status, 401);
+    const [reported] = (await read(moderation, admin)).items;
+    assert.equal(reported.id, commentId);
+    assert.equal(reported.reports, 1);
+    const change = (action: string) => read(moderation + '/' + commentId, admin, { action });
+    await change('hide');
+    assert.equal((await read(a)).total, 0);
+    assert.equal((await send(a + '?parent=' + commentId)).status, 404);
+    await change('restore');
+    await change('ban');
+    assert.equal((await send(a, author, { action: 'delete', commentId })).status, 403);
+    await change('unban');
+    await read(a, author, { action: 'edit', commentId, body: 'Updated', token: 'verified' });
+    assert.equal((await read(a)).items[0].body, 'Updated');
+    await read(a, author, { action: 'delete', commentId });
+    assert.equal((await read(a)).items[0].topic, 'deleted');
+    assert.equal((await read(a + '?parent=' + commentId)).total, 1);
+    const ext = (await read(e, helper)).items[0];
+    assert(ext.mine);
+    await read(e, helper, { action: 'delete', commentId: ext.id });
+    assert.equal((await read(e)).total, 0);
+    await read('/api/discussion/logout', helper, {});
+    assert.equal((await read(e, helper)).viewer, null);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+}

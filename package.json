@@ -57,7 +57,7 @@
         "embla-carousel-react": "^8.6.0",
         "embla-carousel-wheel-gestures": "^8.1.0",
         "flag-icons": "^7.2.3",
-        "hono": "^4.13.13",
+        "hono": "^4.13.28",
         "lucide-react": "^0.487.0",
         "motion": "^12.34.0",
         "qrcode": "^1.5.4",

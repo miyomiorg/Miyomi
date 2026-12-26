@@ -831,6 +831,36 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["extension_updates"]["Insert"]>
         Relationships: []
       }
+      comment_readers: {
+        Row: { id: string; identity: string; banned: boolean }
+        Insert: { id: string; identity: string; banned?: boolean }
+        Update: { banned?: boolean }
+        Relationships: []
+      }
+      comment_sessions: {
+        Row: { digest: string; reader: string; provider: string; expires: number }
+        Insert: Database["public"]["Tables"]["comment_sessions"]["Row"]
+        Update: { expires?: number }
+        Relationships: []
+      }
+      comments: {
+        Row: {
+          id: string; app_id: string | null; extension_id: string | null; reader: string; parent: string | null
+          topic: string; body: string; hidden: boolean; solution: boolean; created_at: string; edited_at: string | null
+        }
+        Insert: {
+          id: string; app_id?: string | null; extension_id?: string | null; reader: string; parent?: string | null
+          topic: string; body: string; hidden?: boolean; solution?: boolean; created_at?: string; edited_at?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["comments"]["Insert"]>
+        Relationships: []
+      }
+      comment_feedback: {
+        Row: { comment_id: string; reader: string; kind: string; created_at: string }
+        Insert: { comment_id: string; reader: string; kind: string; created_at?: string }
+        Update: never
+        Relationships: []
+      }
       ratings: {
         Row: { item_type: string; item_id: string; voter_id: string; score: number }
         Insert: { item_type: string; item_id: string; voter_id: string; score: number }

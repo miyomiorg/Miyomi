@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppGridCard } from '../components/AppGridCard';
 import { CommunityRating } from '../components/CommunityRating';
+import { DiscussionLink, ListingDiscussion } from '../components/discussion/ListingDiscussion';
 import '../styles/detail-v5.css';
 import { FlagDisplay } from '../components/FlagDisplay';
 import { useAccentColor } from '../hooks/useAccentColor';
@@ -320,6 +321,7 @@ export function ExtensionDetailPage({ extensionId, detail, onNavigate }: Extensi
       </section>
 
       <CommunityRating type="extension" id={extension.id} />
+      <DiscussionLink />
       <ListingAbout name={extension.name} description={extension.overview || (replacement ? summary : undefined)} highlights={extension.highlights}
         tags={extension.keywords} platforms={extension.platforms} types={extension.types} status={extension.devStatus} />
 
@@ -422,6 +424,7 @@ export function ExtensionDetailPage({ extensionId, detail, onNavigate }: Extensi
           </div>
         </div>
       )}
+      <ListingDiscussion type="extension" id={extension.id} name={extension.name} />
     </div>
   );
 }

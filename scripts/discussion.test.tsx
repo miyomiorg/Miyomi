@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import Discussion from '../src/components/discussion/Discussion';
+import { ListingDiscussion } from '../src/components/discussion/ListingDiscussion';
+import { discussionApi, type DiscussionPage, type Listing } from '../src/services/api/discussion';
+
+vi.mock('react-turnstile', () => ({ default: () => null }));
+let root: Root;
+let el: HTMLDivElement;
+const page: DiscussionPage = {
+  enabled: true, viewer: null, providers: ['google', 'discord', 'anilist', 'disqus'],
+  canSolve: false, items: [], total: 0, size: 10,
+};
+const target: Listing = { type: 'app', id: 'fixture', name: 'Reader' };
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  el = document.createElement('div');
+  document.body.append(el);
+  root = createRoot(el);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  el.remove();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('keeps discussion requests off the initial listing render', async () => {
+  const fetch = vi.spyOn(discussionApi, 'page').mockResolvedValue(page);
+  const observe = vi.fn();
+  vi.stubGlobal('IntersectionObserver', class { observe = observe; disconnect() {} });
+  await act(async () => root.render(createElement(ListingDiscussion, target)));
+  expect(fetch).not.toHaveBeenCalled();
+  expect(observe).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event('scroll'));
+  expect(observe).toHaveBeenCalledOnce();
+});
+
+it.each(['app', 'extension'] as const)('shows the configured sign-ins and restores a %s draft only on its own listing', async type => {
+  const fetch = vi.spyOn(discussionApi, 'page').mockResolvedValue(page);
+  const key = 'miyomi:discussion:' + type + ':fixture';
+  sessionStorage.setItem(key, JSON.stringify({ body: 'My question', topic: 'Question', until: Date.now() + 60000 }));
+  await act(async () => root.render(createElement(Discussion, { target: { ...target, type } })));
+  expect(fetch.mock.calls[0][0].type).toBe(type);
+  expect(el.querySelector('textarea')?.value).toBe('My question');
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect([...el.querySelectorAll('.dc-login button')].map(b => b.textContent))
+    .toEqual(['Google', 'Discord', 'AniList', 'Disqus']);
+  expect(el.querySelector('.dc-send button')).toBeNull();
+  await act(async () => root.render(createElement(Discussion, { key: 'next', target: { ...target, type, id: 'next' } })));
+  expect(el.querySelector('textarea')?.value).toBe('');
+});
+
+it('does not offer unconfigured sign-ins', async () => {
+  vi.spyOn(discussionApi, 'page').mockResolvedValue({ ...page, enabled: false, providers: [] });
+  await act(async () => root.render(createElement(Discussion, { target })));
+  expect(el.querySelector('button')).toBeNull();
+  expect(el.textContent).toContain('unavailable');
+});
