@@ -11,8 +11,6 @@ type Ctx = Context<AppEnv>;
 const providers = {
   google: ['https://accounts.google.com/o/oauth2/v2/auth', 'https://oauth2.googleapis.com/token', 'openid'],
   discord: ['https://discord.com/oauth2/authorize', 'https://discord.com/api/oauth2/token', 'identify'],
-  anilist: ['https://anilist.co/api/v2/oauth/authorize', 'https://anilist.co/api/v2/oauth/token', ''],
-  disqus: ['https://disqus.com/api/oauth/2.0/authorize/', 'https://disqus.com/api/oauth/2.0/access_token/', 'read'],
 } as const;
 type Provider = keyof typeof providers;
 const names = Object.keys(providers) as Provider[];
@@ -54,7 +52,6 @@ const flow = '__Host-miyomi-login';
 const cookie = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const;
 const lifetime = 7 * 86400;
 const callback = (c: Ctx, name: Provider) => new URL('/api/discussion/callback/' + name, c.env.SITE_URL).href;
-const usePkce = (name: Provider) => name === 'google' || name === 'discord';
 
 export async function currentReader(c: Ctx) {
   const value = getCookie(c, session);
@@ -63,7 +60,7 @@ export async function currentReader(c: Ctx) {
     id: readers.id, banned: readers.banned, provider: readerSessions.provider,
   }).from(readerSessions).innerJoin(readers, eq(readers.id, readerSessions.reader))
     .where(and(eq(readerSessions.digest, await digest(value)), gt(readerSessions.expires, Date.now()))).limit(1);
-  return row || null;
+  return row && available(c.env).some(p => p === row.provider) ? row : null;
 }
 export async function logout(c: Ctx) {
   const token = getCookie(c, session);
@@ -87,13 +84,9 @@ export async function beginLogin(c: Ctx) {
   const verifier = random();
   const params = new URLSearchParams({
     client_id: credentials(c.env, name).client_id, redirect_uri: callback(c, name),
-    response_type: 'code', state,
+    response_type: 'code', state, scope,
+    code_challenge: await digest(verifier), code_challenge_method: 'S256',
   });
-  if (scope) params.set('scope', scope);
-  if (usePkce(name)) {
-    params.set('code_challenge', await digest(verifier));
-    params.set('code_challenge_method', 'S256');
-  }
   await setSignedCookie(c, flow, btoa(JSON.stringify({ name, state, path, verifier, until: Date.now() + 600000 })),
     'login:' + c.env.COMMENTS_SECRET, { ...cookie, maxAge: 600 });
   return ok(c, { url: authorize + '?' + params });
@@ -107,7 +100,7 @@ async function json(url: string, init: RequestInit) {
 async function getSubject(c: Ctx, name: Provider, code: string, verifier: string) {
   const fields = {
     ...credentials(c.env, name), grant_type: 'authorization_code', code, redirect_uri: callback(c, name),
-    ...(usePkce(name) ? { code_verifier: verifier } : {}),
+    code_verifier: verifier,
   };
   const token = await json(providers[name][1], {
     method: 'POST', headers: { Accept: 'application/json' }, body: new URLSearchParams(fields),
@@ -123,20 +116,8 @@ async function getSubject(c: Ctx, name: Provider, code: string, verifier: string
     case 'discord':
       subject = (await json('https://discord.com/api/v10/users/@me', { headers })).id;
       break;
-    case 'anilist': {
-      const result = await json('https://graphql.anilist.co', {
-        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: 'query { Viewer { id } }' }),
-      });
-      subject = (result.data as { Viewer?: { id: number } })?.Viewer?.id;
-      break;
-    }
-    case 'disqus':
-      subject = token.user_id;
-      break;
   }
-  if (!(typeof subject === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(subject)) &&
-      !(typeof subject === 'number' && Number.isSafeInteger(subject) && subject > 0))
+  if (typeof subject !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(subject))
     throw new Error('No verified identity');
   return identity(name + ':' + subject, c.env.COMMENTS_SECRET!);
 }

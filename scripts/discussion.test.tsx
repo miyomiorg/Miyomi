@@ -10,7 +10,7 @@ vi.mock('react-turnstile', () => ({ default: () => null }));
 let root: Root;
 let el: HTMLDivElement;
 const page: DiscussionPage = {
-  enabled: true, viewer: null, providers: ['google', 'discord', 'anilist', 'disqus'],
+  enabled: true, viewer: null, providers: ['google', 'discord'],
   canSolve: false, items: [], total: 0, size: 10,
 };
 const target: Listing = { type: 'app', id: 'fixture', name: 'Reader' };
@@ -48,10 +48,16 @@ it.each(['app', 'extension'] as const)('shows the configured sign-ins and restor
   expect(el.querySelector('textarea')?.value).toBe('My question');
   expect(sessionStorage.getItem(key)).toBeNull();
   expect([...el.querySelectorAll('.dc-login button')].map(b => b.textContent))
-    .toEqual(['Google', 'Discord', 'AniList', 'Disqus']);
+    .toEqual(['Google', 'Discord']);
   expect(el.querySelector('.dc-send button')).toBeNull();
   await act(async () => root.render(createElement(Discussion, { key: 'next', target: { ...target, type, id: 'next' } })));
   expect(el.querySelector('textarea')?.value).toBe('');
+});
+
+it('shows only Google when Discord is not configured', async () => {
+  vi.spyOn(discussionApi, 'page').mockResolvedValue({ ...page, providers: ['google'] });
+  await act(async () => root.render(createElement(Discussion, { target })));
+  expect([...el.querySelectorAll('.dc-login button')].map(b => b.textContent)).toEqual(['Google']);
 });
 
 it('does not offer unconfigured sign-ins', async () => {

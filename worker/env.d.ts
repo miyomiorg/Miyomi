@@ -30,10 +30,6 @@ export interface Bindings {
   GOOGLE_CLIENT_SECRET?: string;
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
-  ANILIST_CLIENT_ID?: string;
-  ANILIST_CLIENT_SECRET?: string;
-  DISQUS_CLIENT_ID?: string;
-  DISQUS_CLIENT_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
   CF_API_TOKEN?: string;
   MIYOMI_MEDIA?: R2Bucket;

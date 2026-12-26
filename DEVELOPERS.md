@@ -249,24 +249,21 @@ OAuth and Turnstile responses. It never signs in to a real provider.
 | --- | --- | --- |
 | [Google](https://console.cloud.google.com/auth/clients) | `https://miyomi.app/api/discussion/callback/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 | [Discord](https://discord.com/developers/applications) | `https://miyomi.app/api/discussion/callback/discord` | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
-| [AniList](https://anilist.co/settings/developer) | `https://miyomi.app/api/discussion/callback/anilist` | `ANILIST_CLIENT_ID`, `ANILIST_CLIENT_SECRET` |
-| [Disqus](https://disqus.com/api/applications/) | `https://miyomi.app/api/discussion/callback/disqus` | `DISQUS_CLIENT_ID` (public API key), `DISQUS_CLIENT_SECRET` (secret key) |
 
-3. Enable OAuth on the Disqus client and trust `miyomi.app`. Confirm the
-   provider returns state and a stable account ID with its authorization
-   code flow. AniList uses Viewer.id and may ask for broader consent.
-   Review each consent screen. Provider tokens are discarded after identification.
-4. Store all eight bindings as Worker secrets, plus `COMMENTS_SECRET`
+3. Enable Google and Discord, or start with either one. Only providers with both
+   credentials appear. Google uses the `openid` scope and Discord uses `identify`.
+   No Discord bot or dedicated IP is needed. Provider tokens are discarded after identification.
+4. Store both credentials for each enabled provider as Worker secrets, plus `COMMENTS_SECRET`
    (generate a new random 32-byte secret encoded as hex, independent of
    `SESSION_SECRET`). Keep it stable. Changing it changes reader identities,
    breaks ownership continuity and resets the association with existing bans.
    Use Cloudflare's encrypted secrets UI or `npx wrangler secret put NAME`
    interactively. Never use a VITE_ prefix or commit credentials. Confirm
    `SITE_URL`, `VITE_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are for
-   this host. Only configured providers are offered.
+   this host.
 5. Before release, run both type checks, `npx vitest run`, `npm run verify:security`,
-   `npm run verify:cron` and the release build. Test all four real provider
-   returns and cancelled sign-in on staging. Verify draft restoration,
+   `npm run verify:cron` and the release build. Test sign-in and cancellation
+   for each enabled provider on staging. Verify draft restoration,
    logout, post/edit/delete, replies, reports and Turnstile there.
    Deploy via the normal workflow below after checks pass. On production,
    check an approved app and extension read-only, the sign-in options,

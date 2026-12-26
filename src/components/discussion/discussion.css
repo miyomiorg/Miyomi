@@ -48,7 +48,7 @@
 .dc textarea::placeholder { color: var(--muted); }
 .dc-account, .dc-login, .dc-send { border-top: 1px solid var(--line); padding: 5px 0; }
 .dc-login { padding: 12px 0; }
-.dc-login > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.dc-login > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .dc-login button { border: 1px solid var(--border); padding: 8px 17px; color: inherit; background: var(--bg-page); min-height: 44px; font-size: 14px; }
 .dc-login svg, .dc-account svg { width: 19px; height: 19px; }
 .dc-discord { color: #6875fe; }
@@ -80,7 +80,6 @@
 @media (max-width: 600px) {
   .dc { font-size: 14px; }
   .dc h2 { font-size: 18px; gap: 6px; }
-  .dc-login > div { grid-template-columns: 1fr 1fr; }
   .dc-tabs { justify-content: space-between; gap: 0; }
   .dc .dc-tabs button { padding-inline: 4px; }
   .dc-actions button { min-height: 44px; padding-inline: 7px; }

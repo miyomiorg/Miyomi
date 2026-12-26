@@ -1,6 +1,6 @@
 import { http } from './http';
 
-export const providers = { google: 'Google', discord: 'Discord', anilist: 'AniList', disqus: 'Disqus' };
+export const providers = { google: 'Google', discord: 'Discord' };
 export type Provider = keyof typeof providers;
 export type Listing = { type: 'app' | 'extension'; id: string; name: string };
 export const topics = ['General', 'Question', 'Tip', 'Issue'] as const;

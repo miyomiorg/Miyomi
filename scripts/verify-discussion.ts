@@ -25,19 +25,28 @@ export async function verifyDiscussion(base: Bindings, admin: string) {
     const host = new URL(String(url)).hostname;
     if (host === 'challenges.cloudflare.com')
       return Response.json({ success: init?.body?.toString().includes('response=verified'), action: 'discussion', hostname: 'miyomi.test' });
-    if (host === 'graphql.anilist.co') return Response.json({ data: { Viewer: { id: 123 } } });
     if (host === 'openidconnect.googleapis.com') return Response.json({ sub: '123' });
-    if (String(url).endsWith('/@me')) return Response.json({ id: '123' });
-    assert.match(host, /^(oauth2.googleapis.com|discord.com|anilist.co|disqus.com)$/);
-    return Response.json({ access_token: 'fixture', user_id: '123' });
+    if (url === 'https://discord.com/api/v10/users/@me') return Response.json({ id: '123' });
+    assert(['oauth2.googleapis.com', 'discord.com'].includes(host));
+    assert(new URLSearchParams(String(init?.body)).has('code_verifier'));
+    return Response.json({ access_token: 'fixture' });
   };
   try {
     const cookies: string[] = [];
-    for (const name of ['google', 'discord', 'anilist', 'disqus']) {
+    for (const name of ['anilist', 'disqus']) {
+      // Old credentials must not re-enable removed providers.
+      Object.assign(env, { [name.toUpperCase() + '_CLIENT_ID']: 'old', [name.toUpperCase() + '_CLIENT_SECRET']: 'old' });
+      assert.equal((await send('/api/discussion/login/' + name, '', { type: 'app', id: 'app-1' })).status, 503);
+    }
+    assert.equal((await read(e)).enabled, false);
+    for (const name of ['google', 'discord']) {
       Object.assign(env, { [name.toUpperCase() + '_CLIENT_ID']: 'client', [name.toUpperCase() + '_CLIENT_SECRET']: 'secret' });
       const start = await send('/api/discussion/login/' + name, '', { type: 'app', id: 'app-1' });
       assert.equal(start.status, 200);
       const auth = new URL((await start.json<any>()).data.url);
+      assert.equal(auth.searchParams.get('scope'), name === 'google' ? 'openid' : 'identify');
+      assert.equal(auth.searchParams.get('code_challenge_method'), 'S256');
+      assert(auth.searchParams.get('code_challenge'));
       const state = auth.searchParams.get('state');
       assert(state && !auth.searchParams.has('client_secret'));
       const flow = start.headers.get('set-cookie')!.split(';')[0];
@@ -51,6 +60,14 @@ export async function verifyDiscussion(base: Bindings, admin: string) {
       cookies.push(session.split(';')[0]);
     }
     const [author, helper] = cookies;
+    assert.deepEqual((await read(a)).providers, ['google', 'discord']);
+    assert.deepEqual((await read(e)).providers, ['google', 'discord']);
+    env.DISCORD_CLIENT_SECRET = '';
+    const googleOnly = await read(e, helper);
+    assert.deepEqual(googleOnly.providers, ['google']);
+    assert.equal(googleOnly.viewer, null);
+    assert.equal((await send(e, helper, { action: 'create' })).status, 401);
+    env.DISCORD_CLIENT_SECRET = 'secret';
     assert.notEqual((await read(a, author)).viewer.alias, (await read(a, helper)).viewer.alias);
     const create = { action: 'create', topic: 'Question', body: 'Any tips?', token: 'verified' };
     assert.equal((await send(a, '', create)).status, 401);

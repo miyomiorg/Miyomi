@@ -83,7 +83,7 @@ discussion.post('/:type/:id', async c => {
   const { DB } = c.env;
   const { type, id } = c.req.param();
   const reader = await currentReader(c);
-  if (!reader || !available(c.env).some(p => p === reader.provider)) return fail(c, 401, 'Please sign in again.');
+  if (!reader) return fail(c, 401, 'Please sign in again.');
   if (reader.banned) return fail(c, 403, 'This account cannot participate.');
   const data = await c.req.json<Record<string, unknown>>().catch(() => null);
   if (!data || typeof data.action !== 'string') return fail(c, 400, 'Invalid request.');
