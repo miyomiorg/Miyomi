@@ -8,6 +8,7 @@ import { useDetailTitle } from '../hooks/usePageTitle';
 import React from 'react';
 import { AppLogo } from '../components/AppLogo';
 import { CommunityRating } from '../components/CommunityRating';
+import { DiscussionLink, ListingDiscussion } from '../components/discussion/ListingDiscussion';
 import { RepositoryStatus } from '../components/RepositoryStatus';
 import { ListingAbout } from '../components/ListingAbout';
 import { ListingBadges } from '../components/ListingBadges';
@@ -307,6 +308,7 @@ export function AppDetailPage({ appId, detail, onNavigate }: AppDetailPageProps)
         )}
       </section>
       <CommunityRating type="app" id={app.id} />
+      <DiscussionLink />
       {!!app.screenshots?.length && <AppScreenshots key={app.id} name={app.name} images={app.screenshots} />}
       <ListingAbout name={app.name} description={app.description} highlights={app.highlights}
         forkOf={app.forkOf?.trim()} upstreamUrl={upstream}
@@ -361,6 +363,7 @@ export function AppDetailPage({ appId, detail, onNavigate }: AppDetailPageProps)
 
 
       <ListingTutorials tutorials={app.tutorials} />
+      <ListingDiscussion type="app" id={app.id} name={app.name} />
     </div>
   );
 }

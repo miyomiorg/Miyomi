@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { verifyDiscussion } from './verify-discussion.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { app } from '../worker/index.ts';
@@ -66,6 +67,34 @@ try {
   const token = await signSession({ sub: 'admin' }, env.SESSION_SECRET, 600);
   const cookie = `miyomi_session=${token}`;
   const json = { 'Content-Type': 'application/json' };
+
+  await check('discussion OAuth, permissions, replies, moderation and spam checks', () => verifyDiscussion(env, cookie));
+
+  await check('comment moderation requires 2FA and separates read, hide and block permissions', async () => {
+    const path = '/api/admin/comments';
+    const headers = { Cookie: cookie, ...json };
+    const post = sqlite.prepare("SELECT id FROM comments WHERE topic = 'Reply'").get();
+    const change = (action: string) => request(path + '/' + post!.id, {
+      method: 'POST', headers, body: JSON.stringify({ action }),
+    });
+    sqlite.exec("UPDATE admins SET totp_secret = NULL WHERE id='admin'");
+    assert.equal((await request(path, { headers })).status, 403);
+    sqlite.exec(`
+      UPDATE admins SET totp_secret='enrolled' WHERE id='admin';
+      UPDATE user_roles SET role='moderator' WHERE user_id='admin';
+      INSERT INTO moderator_permissions(id, user_id, resource, can_read, can_write)
+      VALUES ('mod-comment-test', 'admin', 'reports', 1, 0);
+    `);
+    assert.equal((await request(path, { headers })).status, 200);
+    assert.equal((await change('hide')).status, 403);
+    sqlite.exec("UPDATE moderator_permissions SET can_write=1 WHERE id='mod-comment-test'");
+    assert.equal((await change('hide')).status, 200);
+    assert.equal((await change('ban')).status, 403);
+    sqlite.exec(`
+      UPDATE user_roles SET role='super_admin' WHERE user_id='admin';
+      DELETE FROM moderator_permissions WHERE id='mod-comment-test';
+    `);
+  });
 
   await check('admin ratings require sign-in and expose only published aggregate counts', async () => {
     const url = '/api/admin/ratings?type=app';

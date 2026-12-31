@@ -30,6 +30,11 @@ try {
     sqlite.prepare("INSERT INTO public_edit_suggestions (id, target_type, target_id, status, submitted_data, original_data_snapshot, created_at) VALUES (?, 'app', 'fixture', ?, '{}', '{}', ?)")
       .run(id, status, ago(hours));
   }
+  sqlite.exec(`INSERT INTO comment_readers (id, identity) VALUES ('reader','fixture')`);
+  for (const [key, expires] of [['old', Date.now() - 60000], ['valid', Date.now() + 60000]] as const) {
+    sqlite.prepare('INSERT INTO comment_sessions (digest,reader,provider,expires) VALUES (?,?,?,?)')
+      .run(key, 'reader', 'google', expires);
+  }
   const env = {
     DB: {
       prepare(sql: string) {
@@ -46,6 +51,7 @@ try {
   } as unknown as Bindings;
 
   await worker.scheduled({} as ScheduledEvent, env);
+  assert.deepEqual(sqlite.prepare('SELECT digest FROM comment_sessions').all().map(r => r.digest), ['valid']);
   const ids = (table: string) => sqlite.prepare(`SELECT id FROM ${table} ORDER BY id`).all().map(row => row.id);
   assert.deepEqual(ids('rate_limits'), ['recent']);
   for (const table of ['submissions', 'public_edit_suggestions']) {

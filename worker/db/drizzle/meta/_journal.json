@@ -78,6 +78,13 @@
       "when": 1797333202528,
       "tag": "0010_extension_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798243075433,
+      "tag": "0011_listing_comments",
+      "breakpoints": true
     }
   ]
 }

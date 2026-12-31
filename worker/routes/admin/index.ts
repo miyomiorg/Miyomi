@@ -7,6 +7,7 @@ import { dashboardRouter } from './dashboard.ts';
 import { submissionsRouter } from './submissions.ts';
 import { makeContentRouter } from './content-crud.ts';
 import { reviewsRouter } from './reviews.ts';
+import { moderation } from './comments.ts';
 import { settingsRouter } from './settings.ts';
 import { donationsRouter } from './donations.ts';
 import { contributorsRouter } from './contributors.ts';
@@ -54,6 +55,7 @@ adminRouter.use('*', async (c, next) => {
 });
 
 adminRouter.route('/dashboard', dashboardRouter);
+adminRouter.route('/comments', moderation);
 adminRouter.route('/submissions', submissionsRouter);
 adminRouter.route('/apps', makeContentRouter('apps'));
 adminRouter.route('/extensions', makeContentRouter('extensions'));

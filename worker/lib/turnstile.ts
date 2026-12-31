@@ -14,7 +14,7 @@ export function turnstileSkippedLocally(c: Context<AppEnv>): boolean {
 }
 
 /** Verify a Turnstile token with Cloudflare's siteverify endpoint. */
-export async function verifyTurnstile(c: Context<AppEnv>, token: string | undefined): Promise<boolean> {
+export async function verifyTurnstile(c: Context<AppEnv>, token: string | undefined, action?: string): Promise<boolean> {
   if (!token) return false;
   if (turnstileSkippedLocally(c)) return true;
   const secret = c.env.TURNSTILE_SECRET_KEY;
@@ -30,8 +30,8 @@ export async function verifyTurnstile(c: Context<AppEnv>, token: string | undefi
       body: new URLSearchParams({ secret, response: token, remoteip: c.req.header('cf-connecting-ip') ?? '' }),
     });
     if (!res.ok) return false;
-    const data = (await res.json()) as { success: boolean };
-    return data.success === true;
+    const data = (await res.json()) as { success: boolean; action?: string; hostname?: string };
+    return data.success === true && (!action || (data.action === action && data.hostname === new URL(c.req.url).hostname));
   } catch {
     return false;
   }

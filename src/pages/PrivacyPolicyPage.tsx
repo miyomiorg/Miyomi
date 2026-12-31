@@ -21,6 +21,10 @@ const topics = [
     <p>Your browser saves your theme, layout, guide category and which notices you’ve closed. It may also keep a browser ID, copies of listings and past likes. While a tab is open, your browser can remember where you stopped scrolling and which articles you’ve already opened.</p>
     <p>A cookie is a small piece of data saved in your browser. Opening a page with ratings can set one before you vote. Admins also use cookies to sign in. Clearing Miyomi’s site data resets local preferences and can remove your ability to edit an earlier rating. It doesn’t erase records we already received.</p>
   </> },
+  { id: 'discussion', Icon: MessageSquareText, heading: 'Comments on apps and extensions', content: <>
+    <p>You can read without signing in. To participate, choose a sign-in provider. We use a protected version of your account ID to recognize you. We don’t save your provider password, access token or email. Your comments appear publicly under a Miyomi reader alias. Each provider account has its own alias.</p>
+    <p>We use a sign-in cookie for up to ten minutes and a reader session cookie for up to seven days. This tab can keep an unfinished comment while you sign in. We keep your posts, helpful votes and reports to run the discussion and moderate abuse. Moderators can hide posts and admins can restrict accounts. Deleting a comment removes its text but leaves other readers’ replies.</p>
+  </> },
   { id: 'ratings', Icon: Star, heading: 'Ratings and likes', content: <>
     <p>The rating cookie contains a random ID and lasts up to one year. We save the ID, listing and score so you can change or remove your vote in the same browser. Other visitors see rating totals. If you block cookies, voting won’t work.</p>
     <p>We keep earlier likes separate from star ratings. Older likes may include a browser ID and device information. Browsing the directory no longer checks for past likes.</p>

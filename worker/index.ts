@@ -41,6 +41,7 @@ app.use(
   cors({
     origin: (origin, c) => {
       if (!origin) return null;
+      if (c.req.path.startsWith('/api/discussion/')) return origin === new URL(c.req.url).origin ? origin : null;
       if (c.req.path.startsWith('/api/admin/')) return isTrustedOrigin(origin, c) ? origin : null;
       return origin;
     },

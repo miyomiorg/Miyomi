@@ -3,6 +3,7 @@ import type { Bindings } from '../env';
 import { createDb } from './db.ts';
 import {
   adminSessions,
+  readerSessions,
   botAttackLogs,
   publicEditSuggestions,
   rateLimits,
@@ -32,6 +33,7 @@ export async function runCronJobs(env: Bindings): Promise<void> {
     ['public_edit_suggestions', () => db.delete(publicEditSuggestions).where(
       and(eq(publicEditSuggestions.status, 'rejected'), lt(publicEditSuggestions.createdAt, isoDaysAgo(30))),
     )],
+    ['comment_sessions', () => db.delete(readerSessions).where(lt(readerSessions.expires, Date.now()))],
     // Log retention
     ['admin_sessions', () => db.delete(adminSessions).where(lt(adminSessions.createdAt, isoDaysAgo(90)))],
     ['unauthorized_login_attempts', () => db.delete(unauthorizedLoginAttempts).where(
