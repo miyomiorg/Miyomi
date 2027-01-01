@@ -1,3 +1,4 @@
+import { moderatorGrant } from '../utils/moderatorAccess';
 import { useAuth } from './useAuth';
 import type { AdminRole } from './useAuth';
 
@@ -31,7 +32,7 @@ export function useAdmin() {
     if (role === 'super_admin' || role === 'admin') return true;
     if (role !== 'moderator') return false;
 
-    const perm = permissions.find((p) => p.resource === resource);
+    const perm = moderatorGrant(permissions, resource);
     if (!perm) return false;
 
     if (action === 'read') return perm.can_read;

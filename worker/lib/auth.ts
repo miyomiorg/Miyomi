@@ -1,3 +1,4 @@
+import { moderatorGrant } from '../../src/utils/moderatorAccess.ts';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -361,8 +362,10 @@ export function hasResourceAccess(c: Context<AppEnv>, resource: string | string[
   if (role !== 'moderator') return false;
   const perms = c.get('permissions') || [];
   const resources = Array.isArray(resource) ? resource : [resource];
-  return perms.some(p => resources.includes(p.resource) &&
-    (action === 'read' ? p.can_read : action === 'write' ? p.can_write : p.can_delete));
+  return resources.some(key => {
+    const grant = moderatorGrant(perms, key);
+    return grant?.[`can_${action}`] === true;
+  });
 }
 
 /**

@@ -13,7 +13,7 @@ const parent = alias(comments, 'root');
 const groups = ['pending', 'published', 'rejected', 'reported', 'all'];
 const status = sql<string>`case when ${comments.topic}='deleted' then 'deleted' when ${comments.hidden}=0 then 'published'
   when ${comments.topic} like 'pending:%' then 'pending' else 'rejected' end`;
-moderation.get('/', requireResource('reports', 'read'), async c => {
+moderation.get('/', requireResource('comments', 'read'), async c => {
   try {
     const db = createDb(c.env.DB);
     const { offset, limit } = pagination(c, 25);
@@ -62,7 +62,7 @@ moderation.get('/', requireResource('reports', 'read'), async c => {
   }
 });
 
-moderation.post('/:id', requireResource('reports', 'write'), async c => {
+moderation.post('/:id', requireResource('comments', 'read'), async c => {
   try {
     const id = c.req.param('id');
     const data = await c.req.json().catch(() => null);
@@ -70,7 +70,8 @@ moderation.post('/:id', requireResource('reports', 'write'), async c => {
     if (!isUuid(id) || !['approve', 'reject', 'delete', 'dismiss', 'ban', 'unban'].includes(action))
       return fail(c, 400, 'Unknown moderation action.');
     const ban = action === 'ban' || action === 'unban';
-    if (action === 'delete' && !hasResourceAccess(c, 'reports', 'delete')) return fail(c, 403, 'Delete permission required.');
+    if (!hasResourceAccess(c, 'comments', action === 'delete' ? 'delete' : 'write'))
+      return fail(c, 403, 'Insufficient comment permissions.');
     if (ban && !['admin', 'super_admin'].includes(c.get('role') || '')) return fail(c, 403, 'Admin required.');
     const db = createDb(c.env.DB);
     const [post] = await db.select({ reader: comments.reader, topic: comments.topic, parent: comments.parent, status, edited: comments.editedAt }).from(comments)

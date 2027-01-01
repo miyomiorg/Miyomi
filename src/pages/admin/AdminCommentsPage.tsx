@@ -10,7 +10,9 @@ type Item = ModerationPage['items'][number];
 
 export function AdminCommentsPage() {
   const { hasPermission } = useAdmin();
-  const canWrite = hasPermission('reports', 'write');
+  const canRead = hasPermission('comments', 'read');
+  const canWrite = hasPermission('comments', 'write');
+  const canDelete = hasPermission('comments', 'delete');
   const [group, setGroup] = useState<Queue>('pending');
   const [filters, setFilters] = useState(defaults);
   const [query, setQuery] = useState(defaults);
@@ -35,6 +37,7 @@ export function AdminCommentsPage() {
   const refresh = () => setRevision(n => n + 1);
 
   useEffect(() => {
+    if (!canRead) return;
     let active = true;
     setPage(undefined);
     setError('');
@@ -44,7 +47,7 @@ export function AdminCommentsPage() {
       else setPage(result);
     }).catch(() => { if (active) setError('Couldn’t load comments. Check your access or refresh.'); });
     return () => { active = false; };
-  }, [group, offset, revision, query]);
+  }, [canRead, group, offset, revision, query]);
 
   async function moderate(item: Item, action: string) {
     if (action === 'ban' && !confirm('Block this reader from participating on all listings? Existing posts will stay visible unless you reject them.')) return;
@@ -58,6 +61,7 @@ export function AdminCommentsPage() {
     finally { setBusy(false); }
   }
 
+  if (!canRead) return <p>Comments access required.</p>;
   return <div className="space-y-4 text-[var(--text-primary)]">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">Comments</h1>
@@ -99,14 +103,14 @@ export function AdminCommentsPage() {
           {item.parentHidden ? 'Parent hidden · Review the thread first' : 'Reply to'} · {item.parentBody}
         </blockquote>}
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{item.body}</p>
-        {canWrite && <div className="flex flex-wrap gap-2">
+        {(canWrite || canDelete) && <div className="flex flex-wrap gap-2">
           {item.status !== 'deleted' && <>
-          {item.reports > 0 && <AdminButton variant="secondary" disabled={busy} onClick={() => moderate(item, 'dismiss')}>Dismiss reports</AdminButton>}
-          {item.status !== 'published' && <AdminButton disabled={busy || item.banned || item.parentHidden}
+          {canWrite && item.reports > 0 && <AdminButton variant="secondary" disabled={busy} onClick={() => moderate(item, 'dismiss')}>Dismiss reports</AdminButton>}
+          {canWrite && item.status !== 'published' && <AdminButton disabled={busy || item.banned || item.parentHidden}
             onClick={() => moderate(item, 'approve')}>Approve</AdminButton>}
-          {item.status !== 'rejected' && <AdminButton variant="secondary" disabled={busy}
+          {canWrite && item.status !== 'rejected' && <AdminButton variant="secondary" disabled={busy}
             onClick={() => moderate(item, 'reject')}>Reject</AdminButton>}
-          {hasPermission('reports', 'delete') && <AdminButton variant="destructive" disabled={busy}
+          {canDelete && <AdminButton variant="destructive" disabled={busy}
             onClick={() => moderate(item, 'delete')}>Delete</AdminButton>}
           </>}
           {page.canBan && <AdminButton variant={item.banned ? 'secondary' : 'destructive'} disabled={busy}

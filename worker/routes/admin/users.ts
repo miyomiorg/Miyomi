@@ -1,3 +1,4 @@
+import { moderatorResources } from '../../../src/utils/moderatorAccess.ts';
 import { asc, count, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { hashPassword, requireSuperAdmin } from '../../lib/auth.ts';
@@ -202,22 +203,31 @@ usersRouter.put('/:id/permissions', requireSuperAdmin(), async (c) => {
     if (!Array.isArray(body?.permissions)) return fail(c, 400, 'permissions array is required');
     const id = c.req.param('id');
     const db = createDb(c.env.DB);
-    const rows = body!.permissions
-      .filter((p) => typeof p.resource === 'string' && p.resource)
-      .map((p) => ({
-        id: crypto.randomUUID(),
-        userId: id,
-        resource: p.resource!,
-        canRead: p.can_read === true,
-        canWrite: p.can_write === true,
-        canDelete: p.can_delete === true,
-      }));
-    const clear = db.delete(moderatorPermissions).where(eq(moderatorPermissions.userId, id));
-    if (rows.length > 0) {
-      await db.batch([clear, db.insert(moderatorPermissions).values(rows)]);
-    } else {
-      await clear;
+    const [target] = await db.select({ role: userRoles.role }).from(userRoles).where(eq(userRoles.userId, id));
+    if (target?.role !== 'moderator') return fail(c, 400, 'Choose a moderator.');
+    const grants = new Map<string, typeof body.permissions[number]>();
+    for (const p of body.permissions) {
+      if (!p?.resource || grants.has(p.resource) || !moderatorResources.some(r => r.key === p.resource) ||
+          [p.can_read, p.can_write, p.can_delete].some(flag => flag !== undefined && typeof flag !== 'boolean'))
+        return fail(c, 400, 'Invalid moderator permissions.');
+      grants.set(p.resource, p);
     }
+    // Materialize denied rows too, so a Reports grant never re-enables Comments.
+    const rows = moderatorResources.map(({ key, readOnly, noDelete }) => {
+      const grant = grants.get(key);
+      const canRead = grant?.can_read === true;
+      return {
+        id: crypto.randomUUID(), userId: id, resource: key, canRead,
+        canWrite: canRead && !readOnly && grant?.can_write === true,
+        canDelete: canRead && !readOnly && !noDelete && grant?.can_delete === true,
+      };
+    });
+    const clear = db.delete(moderatorPermissions).where(eq(moderatorPermissions.userId, id));
+    // Six bindings per row. Keep each statement below D1's 100 parameter limit.
+    const inserts = [];
+    for (let i = 0; i < rows.length; i += 12)
+      inserts.push(db.insert(moderatorPermissions).values(rows.slice(i, i + 12)));
+    await db.batch([clear, ...inserts]);
     return ok(c, null);
   } catch (error) {
     console.error('[users] permissions update failed:', error);

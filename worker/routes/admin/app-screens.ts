@@ -39,14 +39,14 @@ export async function screenDimensions(file: File, thumb: boolean) {
 
 export const appScreensRouter = new Hono<AppEnv>();
 
-appScreensRouter.get('/queue', requireAdmin(), requireResource('apps', 'write'), async c => {
+appScreensRouter.get('/queue', requireAdmin(), requireResource('screenshots', 'read'), async c => {
   c.header('Cache-Control', 'private, no-store');
   return ok(c, await screenQueue(c.env));
 });
 
 // GitHub attachments lack browser CORS headers. Resolve only an existing
 // private candidate by app and slot. Never accept a URL from a request.
-appScreensRouter.get('/preview/:id/:slot', requireAdmin(), requireResource('apps', 'write'), async c => {
+appScreensRouter.get('/preview/:id/:slot', requireAdmin(), requireResource('screenshots', 'read'), async c => {
   c.header('Cache-Control', 'private, no-store');
   const { id, slot } = c.req.param();
   if (!/^[0-5]$/.test(slot)) return fail(c, 404, 'Unknown preview.');
@@ -84,14 +84,14 @@ appScreensRouter.get('/preview/:id/:slot', requireAdmin(), requireResource('apps
   } catch { return fail(c, 502, 'Preview unavailable.'); }
 });
 
-appScreensRouter.post('/scan', requireAdmin(), requireResource('apps', 'write'), async c => {
+appScreensRouter.post('/scan', requireAdmin(), requireResource('screenshots', 'write'), async c => {
   if (!await consumeLimit(c.env.DB, c.get('adminId')!, 'screen-scan', 600, 45)) {
     return fail(c, 429, 'Scan paused. Background checks will continue.');
   }
   return ok(c, { checked: await scanScreens(c.env, 6) });
 });
 
-appScreensRouter.post('/scan/website', requireAdmin(), requireResource('apps', 'write'), async c => {
+appScreensRouter.post('/scan/website', requireAdmin(), requireResource('screenshots', 'write'), async c => {
   if (!await consumeLimit(c.env.DB, c.get('adminId')!, 'screen-site', 600, 120)) {
     return fail(c, 429, 'Please resume website checks in ten minutes.');
   }
@@ -103,7 +103,7 @@ appScreensRouter.post('/scan/website', requireAdmin(), requireResource('apps', '
 });
 
 // Approve only the selected app and only if nobody edited it during review.
-appScreensRouter.put('/approve/:id', requireAdmin(), requireResource('apps', 'write'), async c => {
+appScreensRouter.put('/approve/:id', requireAdmin(), requireResource('screenshots', 'write'), async c => {
   const body = await c.req.json().catch(() => null);
   const id = c.req.param('id');
   const screens = readScreens(body?.screenshots);
@@ -121,7 +121,7 @@ appScreensRouter.put('/approve/:id', requireAdmin(), requireResource('apps', 'wr
   return ok(c, null);
 });
 
-appScreensRouter.post('/', requireAdmin(), requireResource('apps', 'write'), async c => {
+appScreensRouter.post('/', requireAdmin(), requireResource(['apps', 'screenshots'], 'write'), async c => {
   const bucket = c.env.MIYOMI_MEDIA;
   const owner = c.get('adminId');
   if (!owner) return fail(c, 401, 'Sign in to upload screenshots.');

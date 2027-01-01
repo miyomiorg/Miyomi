@@ -89,15 +89,42 @@ try {
     `);
     assert.equal((await request(path, { headers })).status, 200);
     assert.equal((await change('reject')).status, 403);
-    sqlite.exec("UPDATE moderator_permissions SET can_write=1 WHERE id='mod-comment-test'");
+    sqlite.exec(`
+      UPDATE moderator_permissions SET can_write=1,can_delete=1 WHERE id='mod-comment-test';
+      INSERT INTO moderator_permissions(id,user_id,resource,can_read,can_write,can_delete)
+      VALUES ('mod-explicit','admin','comments',0,0,0);
+    `);
+    assert.equal((await request(path, { headers })).status, 403);
+    assert.equal((await change('approve')).status, 403);
+    sqlite.exec("UPDATE moderator_permissions SET can_read=1,can_delete=1 WHERE id='mod-explicit'");
+    assert.equal((await request(path, { headers })).status, 200);
+    assert.equal((await change('reject')).status, 403);
+    assert.equal((await change('delete', null)).status, 409);
+    sqlite.exec("UPDATE moderator_permissions SET can_write=1,can_delete=0 WHERE id='mod-explicit'");
     assert.equal((await change('reject', null)).status, 409);
     assert.equal((await change('reject')).status, 200);
     assert.equal((await change('delete')).status, 403);
     assert.equal((await change('ban')).status, 403);
     sqlite.exec(`
       UPDATE user_roles SET role='super_admin' WHERE user_id='admin';
-      DELETE FROM moderator_permissions WHERE id='mod-comment-test';
+      DELETE FROM moderator_permissions WHERE id IN ('mod-comment-test','mod-explicit');
     `);
+  });
+
+  await check('moderator permissions round-trip and default to denied independently', async () => {
+    const headers = { Cookie: cookie, ...json };
+    sqlite.exec("UPDATE user_roles SET role='moderator' WHERE user_id='adm2'");
+    const save = (permissions: object[]) => request('/api/admin/users/adm2/permissions', {
+      method: 'PUT', headers, body: JSON.stringify({ permissions }),
+    });
+    const reports = { resource: 'reports', can_read: true, can_write: true, can_delete: true };
+    assert.equal((await save([reports])).status, 200);
+    const read = () => sqlite.prepare("SELECT can_read,can_write,can_delete FROM moderator_permissions WHERE user_id='adm2' AND resource='comments'").get()!;
+    assert.deepEqual(Object.values(read()), [0,0,0]);
+    assert.equal((await save([{ resource: 'comments', can_read: true, can_delete: true }])).status, 200);
+    assert.equal((await save([reports, reports])).status, 400);
+    assert.deepEqual(Object.values(read()), [1,0,1]);
+    sqlite.exec("DELETE FROM moderator_permissions WHERE user_id='adm2'; UPDATE user_roles SET role='admin' WHERE user_id='adm2'");
   });
 
   await check('admin ratings require sign-in and expose only published aggregate counts', async () => {

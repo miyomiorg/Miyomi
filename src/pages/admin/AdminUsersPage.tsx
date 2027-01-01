@@ -1,3 +1,4 @@
+import { moderatorGrant, moderatorResources as RESOURCES } from '@/utils/moderatorAccess';
 import React, { useEffect, useState } from 'react';
 import { adminUsersApi, type AdminAccountRow } from '@/services/api';
 import { Trash2, Users, UserPlus, Loader2, ShieldCheck, ShieldOff, Pencil, Crown, Shield, User, KeyRound } from 'lucide-react';
@@ -13,31 +14,14 @@ type Role = 'super_admin' | 'admin' | 'moderator';
 /* ── Subcomponents ── */
 type Perm = { read: boolean; write: boolean; delete: boolean };
 
-const RESOURCES: Array<{ key: string; label: string }> = [
-  { key: 'apps', label: 'Apps & compat groups' },
-  { key: 'extensions', label: 'Extensions' },
-  { key: 'guides', label: 'Guides' },
-  { key: 'blog_posts', label: 'Blog posts' },
-  { key: 'faqs', label: 'FAQs' },
-  { key: 'contributors', label: 'Contributors' },
-  { key: 'submissions', label: 'App/extension submissions' },
-  { key: 'edit_suggestions', label: 'App/extension edits' },
-  { key: 'guide_submissions', label: 'Community guides' },
-  { key: 'reports', label: 'Reports' },
-  { key: 'feedbacks', label: 'Feedbacks' },
-  { key: 'likes', label: 'Community Ratings' },
-  { key: 'notices', label: 'Notices' },
-  { key: 'donations', label: 'Donations' },
-  { key: 'themes', label: 'Themes' },
-];
 
 /** Shown (and saved) for resources that have no stored row yet. */
-const DEFAULT_PERM: Perm = { read: true, write: false, delete: false };
+const DEFAULT_PERM: Perm = { read: false, write: false, delete: false };
 
 function accessLabel(p: Perm): { text: string; color: string } {
   if (!p.read && !p.write && !p.delete) return { text: 'No access', color: '#6B7280' };
   if (!p.write && !p.delete) return { text: 'Read-only', color: '#F59E0B' };
-  if (p.delete) return { text: 'Full', color: '#EF4444' };
+  if (p.delete) return { text: p.write ? 'Full' : 'Read & delete', color: '#EF4444' };
   return { text: 'Read & write', color: '#10B981' };
 }
 
@@ -50,7 +34,7 @@ function PermissionsPanel({
 }) {
   const togglePerm = (resource: string, label: string, action: 'read' | 'write' | 'delete', val: boolean) => {
     if (action === 'delete' && val) {
-      if (!window.confirm(`WARNING: Granting delete permission allows this moderator to permanently remove ${label}. Are you absolutely sure?`)) {
+      if (!window.confirm(`Allow this moderator to delete items in ${label}?`)) {
         return;
       }
     }
@@ -65,35 +49,29 @@ function PermissionsPanel({
   return (
     <div className="space-y-3 mt-4 border rounded-xl p-4 bg-[var(--bg-elev-1)] border-[var(--divider)]">
       <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-2">Moderator Permissions</h3>
-      <div className="max-h-60 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
-        {RESOURCES.map(({ key: res, label }) => {
+      <div className="max-h-[45vh] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+        {RESOURCES.map(({ key: res, label, hint, readOnly, noDelete }) => {
           const p = perms[res] || DEFAULT_PERM;
           const access = accessLabel(p);
           return (
-            <div key={res} className="flex items-center justify-between gap-3 py-2 border-b border-[var(--divider)] last:border-0">
+            <div key={res} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 py-2 border-b border-[var(--divider)] last:border-0">
               <div className="min-w-0 flex flex-col gap-1">
-                <span className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider truncate">{label}</span>
+                <span className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wider">{label}</span>
+                {hint && <span className="text-xs text-[var(--text-secondary)]">{hint}</span>}
                 <span className="self-start text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
                   style={{ background: `color-mix(in srgb, ${access.color} 15%, transparent)`, color: access.color }}>
                   {access.text}
                 </span>
               </div>
               <div className="flex items-center gap-4 flex-shrink-0">
-                <label className="flex items-center gap-1.5 text-xs text-[var(--text-primary)] cursor-pointer">
-                  <input type="checkbox" className="w-3.5 h-3.5 rounded border-[var(--divider)] text-[var(--brand)] focus:ring-[var(--brand)]"
-                    checked={p.read} onChange={e => togglePerm(res, label, 'read', e.target.checked)} />
-                  Read
-                </label>
-                <label className="flex items-center gap-1.5 text-xs text-[var(--text-primary)] cursor-pointer">
-                  <input type="checkbox" className="w-3.5 h-3.5 rounded border-[var(--divider)] text-[var(--brand)] focus:ring-[var(--brand)]"
-                    checked={p.write} onChange={e => togglePerm(res, label, 'write', e.target.checked)} />
-                  Write
-                </label>
-                <label className="flex items-center gap-1.5 text-xs text-red-500 cursor-pointer">
-                  <input type="checkbox" className="w-3.5 h-3.5 rounded border-[var(--divider)] text-red-500 focus:ring-red-500"
-                    checked={p.delete} onChange={e => togglePerm(res, label, 'delete', e.target.checked)} />
-                  Delete
-                </label>
+                {(['read', 'write', 'delete'] as const).map(action => {
+                  if ((readOnly && action !== 'read') || (noDelete && action === 'delete')) return null;
+                  return <label key={action} className="flex items-center gap-1.5 text-xs capitalize cursor-pointer min-h-10">
+                    <input type="checkbox" aria-label={label + ' ' + action} className="size-4 accent-[var(--brand)]"
+                      checked={p[action]} onChange={e => togglePerm(res, label, action, e.target.checked)} />
+                    {action}
+                  </label>;
+                })}
               </div>
             </div>
           );
@@ -225,9 +203,10 @@ export function AdminUsersPage() {
       password: '',
     });
     const perms: Record<string, Perm> = {};
-    (admin.permissions ?? []).forEach(p => {
-      perms[p.resource] = { read: p.can_read, write: p.can_write, delete: p.can_delete };
-    });
+    for (const { key, readOnly, noDelete } of RESOURCES) {
+      const p = moderatorGrant(admin.permissions ?? [], key);
+      if (p) perms[key] = { read: p.can_read, write: !readOnly && p.can_write, delete: !readOnly && !noDelete && p.can_delete };
+    }
     setEditPerms(perms);
   }
 
@@ -444,7 +423,7 @@ export function AdminUsersPage() {
             </AdminSelect>
           </AdminFormField>
           {form.role === 'moderator' && (
-            <div className="text-xs text-amber-500 mb-2">Note: Please create the user first, then edit them to configure their moderator permissions.</div>
+            <div className="text-xs text-amber-500 mb-2">New moderators start with no section permissions. Edit their account after creation to grant access.</div>
           )}
           {error && (
             <div className="px-3 py-2.5 rounded-lg text-sm" style={{

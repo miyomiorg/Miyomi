@@ -15,7 +15,7 @@ import { AdminNoteBadge } from '@/components/AdminNoteBadge';
 
 export function AdminAppsPage() {
   const navigate = useNavigate();
-  const { canWrite, canDelete, writeTitle, deleteTitle } = useResourceAccess('apps');
+  const { hasPermission, canWrite, canDelete, writeTitle, deleteTitle } = useResourceAccess('apps');
   const { data: apps, loading, invalidateCache, updateCacheOptimistically } = useAdminCache<Tables<'apps'>>({
     table: 'apps',
     orderBy: 'name'
@@ -72,7 +72,7 @@ export function AdminAppsPage() {
           </div>
           <div className="flex items-center flex-wrap gap-3 w-full sm:w-auto">
             <AdminSearchBar value={search} onChange={handleSearchChange} placeholder="Search apps…" />
-            {canWrite && <AdminButton variant="secondary" onClick={() => navigate('/admin/apps/screenshots')}>Screenshots</AdminButton>}
+            {hasPermission('screenshots', 'read') && <AdminButton variant="secondary" onClick={() => navigate('/admin/apps/screenshots')}>Screenshots</AdminButton>}
             <AdminButton onClick={() => navigate('/admin/apps/new')} disabled={!canWrite} title={writeTitle}>
               <Plus className="w-4 h-4" /> Add
             </AdminButton>

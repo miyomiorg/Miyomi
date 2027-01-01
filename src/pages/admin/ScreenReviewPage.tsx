@@ -18,7 +18,8 @@ const load = () => http.get<Row[]>(base + '/queue');
 type Group = 'Ready' | 'Queued' | 'Manual' | 'Later';
 
 export function ScreenReviewPage() {
-  const { canWrite } = useResourceAccess('apps');
+  const { canWrite, hasPermission } = useResourceAccess('screenshots');
+  const canRead = hasPermission('screenshots', 'read');
   const [rows, setRows] = useState<Row[]>();
   const [web, setWeb] = useState<Record<string, Candidate[]>>({});
   const [later, setLater] = useState<string[]>([]);
@@ -33,12 +34,12 @@ export function ScreenReviewPage() {
   const locked = busy || saving || items.length > 0;
 
   useEffect(() => {
-    if (!canWrite) return;
+    if (!canRead) return;
     let active = true;
     load().then(result => { if (active) setRows(result); })
       .catch(() => { if (active) setError('Could not load the review queue.'); });
     return () => { active = false; scan.current?.abort(); };
-  }, [canWrite]);
+  }, [canRead]);
 
   const groups: Record<Group, Row[]> = { Ready: [], Queued: [], Manual: [], Later: [] };
   for (const row of rows ?? []) {
@@ -115,19 +116,19 @@ export function ScreenReviewPage() {
     } finally { setSaving(false); }
   }
 
-  if (!canWrite) return <p>App editing access required.</p>;
+  if (!canRead) return <p>Screenshot review access required.</p>;
   return (
     <div className="mx-auto max-w-3xl space-y-5" style={{ color: 'var(--text-primary)' }}>
-      <Link to="/admin/apps" className="text-sm underline">Back to apps</Link>
+      {hasPermission('apps', 'read') && <Link to="/admin/apps" className="text-sm underline">Back to apps</Link>}
       <h1 className="text-2xl font-bold">Screenshot review</h1>
       <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
         GitHub checks run in the background for published apps without screenshots.
-        Scan now to finish sooner and check linked websites in this tab.
+        {canWrite && 'Scan now to finish sooner and check linked websites in this tab.'}
       </p>
       {rows && <>
         <div className="flex flex-wrap items-center gap-3">
-          {progress ? <AdminButton variant="secondary" onClick={() => scan.current?.abort()}>Stop scan</AdminButton> :
-            <AdminButton variant="secondary" disabled={locked || !rows.length} onClick={check}>Scan now</AdminButton>}
+          {canWrite && (progress ? <AdminButton variant="secondary" onClick={() => scan.current?.abort()}>Stop scan</AdminButton> :
+            <AdminButton variant="secondary" disabled={locked || !rows.length} onClick={check}>Scan now</AdminButton>)}
           <span role="status" className="text-sm">{progress || rows.length + ' apps without screenshots'}</span>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Review filters" role="group">
@@ -153,7 +154,8 @@ export function ScreenReviewPage() {
             This is a still from a demo. Forks sometimes reuse demos. Check that it shows {current.name} before approving.
           </p>}
           <AppScreenEditor key={current.id} name={current.name} repo={current.repo ?? ''} site={current.site ?? ''}
-            suggestions={choices} items={items} onChange={setItems} onBusy={setBusy} disabled={saving} />
+            suggestions={choices} items={items} onChange={setItems} onBusy={setBusy} disabled={!canWrite || saving} />
+          {canWrite && <>
           {!!items.length && <p className="text-sm break-words">Publish {items.length} {items.length === 1 ? 'screenshot' : 'screenshots'} on {current.name}?</p>}
           <div className="flex flex-wrap gap-2">
             <AdminButton disabled={!items.length || busy || saving || !!progress} onClick={approve}>
@@ -161,6 +163,7 @@ export function ScreenReviewPage() {
             </AdminButton>
             {!!items.length && <AdminButton variant="secondary" disabled={busy || saving} onClick={() => setItems([])}>Discard selection</AdminButton>}
           </div>
+          </>}
         </> : <p>{group === 'Ready' ? 'No matches ready. Run a scan or check back later.' : 'No apps in this group.'}</p>}
       </>}
       {error && <p role="alert">{error} <button className="underline" onClick={() => window.location.reload()}>Reload queue</button></p>}

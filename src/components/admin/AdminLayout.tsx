@@ -1,13 +1,19 @@
+import { moderatorResources } from '@/utils/moderatorAccess';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdmin } from '@/hooks/useAdmin';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import {
-  LayoutDashboard, AppWindow, Puzzle, BookOpen, HelpCircle,
+  LayoutDashboard, Images, AppWindow, Puzzle, BookOpen, HelpCircle,
   Inbox, Star, Bell, Palette, Settings, Users, LogOut, Menu, X, ScrollText, Shield, DollarSign,
   PenTool, Flag, MessageSquare, Layers, Bot, FileText, UserCircle, ChevronDown, BarChart3, Eye
 } from 'lucide-react';
 import { Suspense, useState, useEffect } from 'react';
+
+const pathToResource: Record<string, string> = {
+  ...Object.fromEntries(moderatorResources.map(({ path, key }) => ['/admin/' + path, key])),
+  '/admin/compat-groups': 'apps',
+};
 
 type NavItem = {
   path: string;
@@ -33,6 +39,7 @@ const navSections: NavSection[] = [
     label: 'Content',
     items: [
       { path: '/admin/apps', label: 'Apps', icon: AppWindow },
+      { path: '/admin/apps/screenshots', label: 'Screenshot review', icon: Images },
       { path: '/admin/extensions', label: 'Extensions', icon: Puzzle },
       { path: '/admin/compat-groups', label: 'Compat Groups', icon: Layers },
       { path: '/admin/guides', label: 'Guides', icon: BookOpen },
@@ -91,30 +98,11 @@ export function AdminLayout() {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(getInitialCollapsed);
 
   // Map nav paths to permission resource names for moderator filtering
-  const pathToResource: Record<string, string> = {
-    '/admin/apps': 'apps',
-    '/admin/extensions': 'extensions',
-    '/admin/compat-groups': 'apps', // tied to apps management
-    '/admin/guides': 'guides',
-    '/admin/blog-posts': 'blog_posts',
-    '/admin/faqs': 'faqs',
-    '/admin/contributors': 'contributors',
-    '/admin/submissions': 'submissions',
-    '/admin/guide-submissions': 'guide_submissions',
-    '/admin/edit-suggestions': 'edit_suggestions',
-    '/admin/reports': 'reports',
-    '/admin/comments': 'reports',
-    '/admin/feedbacks': 'feedbacks',
-    '/admin/ratings': 'likes',
-    '/admin/notices': 'notices',
-    '/admin/donations': 'donations',
-    '/admin/themes': 'themes',
-  };
 
   const isReadOnly = (resource: string | undefined) =>
-    !!resource && isModerator && hasPermission(resource, 'read') && !hasPermission(resource, 'write');
+    !!resource && isModerator && hasPermission(resource, 'read') && !hasPermission(resource, 'write') && !hasPermission(resource, 'delete');
 
-  const currentNavPath = Object.keys(pathToResource).find(
+  const currentNavPath = Object.keys(pathToResource).sort((a, b) => b.length - a.length).find(
     p => location.pathname === p || location.pathname.startsWith(p + '/')
   );
   const currentReadOnly = isReadOnly(currentNavPath && pathToResource[currentNavPath]);
