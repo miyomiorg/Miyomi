@@ -569,7 +569,8 @@ Use `npm run test:import` to verify the importer against disposable fixtures.
   `miyomi-admin-session` localStorage hint is set (written on login, cleared on
   logout / 401); `/admin` pages always check.
 - **OG images**: plain `npm run build` empties `dist/og` — it is restored from
-  `.og-cache/` automatically. Workers Builds regenerates these from the public catalogue and rating summaries on `npm run build`. Use `npm run build:release` to regenerate locally. Scores appear in metadata even when a newer rating has no matching pre-rendered image.
+  `.og-cache/` automatically. Workers Builds regenerates these from the public catalogue and rating summaries on `npm run build`. Use `npm run build:release` to regenerate locally.
+  On a missing app, extension or guide PNG, the Worker checks publication status and draws a card using `dist/og/card-sprites.bin` from that same build. Only the current D1 rating can be drawn. The generated PNG is cached for five minutes. Keep the sprite sheet with the static images when deploying.
 - **Rate limiter fails open** (the per-admin 2FA failure lock fails closed);
   some write paths use casts rather than full runtime validation.
 - **Rejection notes**: `submissions` stores `admin_notes` (plural);

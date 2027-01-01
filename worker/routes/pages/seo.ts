@@ -222,7 +222,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
       const ref = slug;
       // Only the first ~1000 chars of the body are needed for the summary.
       const cols = {
-        title: guides.title, status: guides.status, seoTitle: guides.seoTitle,
+        slug: guides.slug, title: guides.title, status: guides.status, seoTitle: guides.seoTitle,
         seoDescription: guides.seoDescription, description: guides.description, ogImageUrl: guides.ogImageUrl,
         authorName: guides.authorName, author: guides.author, createdAt: guides.createdAt, updatedAt: guides.updatedAt,
         contentHead: sql<string | null>`substr(coalesce(${guides.contentHtml}, ${guides.content}), 1, 1000)`,
@@ -233,7 +233,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         const summary = truncate(stripHtml(real.contentHead || ''), 150);
         seo.title = detailTitle('guides', real.title, real.seoTitle);
         seo.description = real.seoDescription || real.description || summary || `Read ${real.title} on ${SITE_NAME} Guides.`;
-        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/guides/${ref}.png`);
+        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/guides/${real.slug || ref}.png?v=3`);
         seo.ogType = 'article';
         seo.jsonLd = {
           '@context': 'https://schema.org',
@@ -327,6 +327,7 @@ export const seoRouter = new Hono<AppEnv>();
 
 seoRouter.get('/og/apps/*', c => listingImage(c.env, new URL(c.req.url)));
 seoRouter.get('/og/extensions/*', c => listingImage(c.env, new URL(c.req.url)));
+seoRouter.get('/og/guides/*', c => listingImage(c.env, new URL(c.req.url)));
 
 seoRouter.get('/privacy', c => c.redirect('/privacy-policy', 301));
 

@@ -1,5 +1,5 @@
 // All art is local. Never let a catalogue entry instruct the renderer to fetch a URL.
-const mark = Buffer.from(`<svg width="396" height="454" viewBox="0 0 396 454" xmlns="http://www.w3.org/2000/svg">
+export const mark = Buffer.from(`<svg width="396" height="454" viewBox="0 0 396 454" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="back" x2=".8" y2="1">
       <stop stop-color="#75cfff"/><stop offset=".25" stop-color="#2369ff"/><stop offset="1" stop-color="#163498"/>
@@ -22,6 +22,7 @@ const mark = Buffer.from(`<svg width="396" height="454" viewBox="0 0 396 454" xm
   </g>
 </svg>`).toString('base64');
 
+export const starPath = 'M12 1 15.5 8.2 23.5 9.4 17.7 15 19 23 12 19.2 5 23 6.3 15 .5 9.4 8.5 8.2Z';
 const box = (style, ...children) => ({ type: 'div', props: { style: { display: 'flex', ...style }, children } });
 const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const values = arr => Array.isArray(arr) ? arr.map(clean).filter(Boolean) : [];
@@ -42,7 +43,7 @@ export function listingCard(item, type, rating) {
       line && box({ ...secondary, marginTop: 24, lineClamp: 2, overflow: 'hidden' }, line),
       rating && box({ alignItems: 'center', marginTop: 42 },
         { type: 'svg', props: { width: 44, height: 44, viewBox: '0 0 24 24',
-          children: [{ type: 'path', props: { fill: '#ffd17a', d: 'M12 1 15.5 8.2 23.5 9.4 17.7 15 19 23 12 19.2 5 23 6.3 15 .5 9.4 8.5 8.2Z' } }] } },
+          children: [{ type: 'path', props: { fill: '#ffd17a', d: starPath } }] } },
         box({ fontWeight: 700, fontSize: 43, marginLeft: 14 }, rating.average.toFixed(1) + ' / 5'),
         box({ ...secondary, marginLeft: 26 }, rating.count + (rating.count === 1 ? ' rating' : ' ratings')))),
     { type: 'img', props: { src: 'data:image/svg+xml;base64,' + mark, width: 396, height: 454 } });

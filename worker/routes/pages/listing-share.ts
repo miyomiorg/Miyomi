@@ -1,5 +1,8 @@
-import { sql } from 'drizzle-orm';
-import { apps, extensions, ratings } from '../../db/schema.ts';
+import { and, eq, or, sql } from 'drizzle-orm';
+import { apps, extensions, guides, ratings } from '../../db/schema.ts';
+import { createDb } from '../../lib/db.ts';
+import { guideIsPublic } from '../../lib/visibility.ts';
+import { renderShareCard, type Card } from './share-card.ts';
 import type { Bindings } from '../../env';
 
 // This stays inside the indexed lookup for an approved listing. Only public
@@ -26,28 +29,67 @@ export function listingShare(group: 'apps' | 'extensions', item: {
   const rating = stars ? `★ ${stars}/5 (${count} ${count === 1 ? 'rating' : 'ratings'})` : 'No ratings yet';
   const key = item.slug || item.id;
   const suffix = stars ? '/' + stars + '-' + count : '';
-  const image = /^[\w-]+$/.test(key) ? `/og/${group}/${key}${suffix}.png?v=2` : '/og-banner.png';
+  const image = /^[\w-]+$/.test(key) ? `/og/${group}/${key}${suffix}.png?v=3` : '/og-banner.png';
   const overview = summary.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   return { image, description: [rating, ...details, overview].filter(Boolean).join(' · ') };
 }
 
-// If the vote total changed since the build, the score-free version is still
-// accurate. For a brand new entry never serve the SPA's HTML as a PNG.
-export async function listingImage(env: Bindings, url: URL) {
-  const match = /^\/og\/(apps|extensions)\/([\w-]+)(\/[1-5]\.\d-\d+)?\.png$/.exec(url.pathname);
-  if (!match) return new Response(null, { status: 404 });
-  const [, group, key, variant] = match;
-  const base = '/og/' + group + '/' + key + '.png';
-  const paths = variant ? [url.pathname, base] : [base];
-  for (const path of [...paths, '/og-banner.png']) {
-    const response = await env.ASSETS.fetch(new URL(path, url.origin));
-    if (response.ok && response.headers.get('content-type')?.startsWith('image/png')) {
-      if (path === url.pathname) return response;
-      const result = new Response(response.body, response);
-      result.headers.set('Cache-Control', 'public, max-age=300');
-      return result;
-    }
-    await response.body?.cancel();
+async function currentCard(env: Bindings, group: string, key: string): Promise<Card | undefined> {
+  const db = createDb(env.DB);
+  if (group === 'guides') {
+    const [guide] = await db.select({ name: guides.seoTitle, title: guides.title })
+      .from(guides).where(and(guideIsPublic(), or(eq(guides.slug, key), eq(guides.id, key)))).limit(1);
+    return guide && { label: 'GUIDE', name: guide.name || guide.title, tags: [] };
   }
-  return new Response(null, { status: 404 });
+  const app = group === 'apps';
+  const table = app ? apps : extensions;
+  const [row] = await db.select({
+    name: table.name, platforms: table.platforms, types: app ? apps.contentTypes : extensions.types,
+    score: communityScore(app ? 'app' : 'extension'),
+  }).from(table).where(and(eq(table.status, 'approved'), or(eq(table.slug, key), eq(table.id, key)))).limit(1);
+  return row && {
+    label: app ? 'APP' : 'EXTENSION', name: row.name, score: row.score,
+    tags: [...(row.types || []), ...(row.platforms || [])],
+  };
+}
+
+async function png(env: Bindings, origin: string, path: string) {
+  const response = await env.ASSETS.fetch(new URL(path, origin));
+  if (response.ok && response.headers.get('content-type')?.startsWith('image/png')) return response;
+  await response.body?.cancel(); // Missing static assets can return the HTML app shell.
+}
+
+// Published after the build, or votes changed since then. Generate only
+// the current public variant, never render score text supplied by a URL.
+export async function listingImage(env: Bindings, url: URL) {
+  const match = /^\/og\/(apps|extensions|guides)\/([\w-]{1,200})(\/[1-5]\.\d-\d{1,10})?\.png$/.exec(url.pathname);
+  if (!match || (match[1] === 'guides' && match[3])) return new Response(null, { status: 404 });
+  const [, group, key, variant] = match;
+  const exact = await png(env, url.origin, url.pathname);
+  if (exact) return exact;
+
+  const cache = typeof caches === 'undefined' ? undefined : caches.default;
+  const cacheKey = new Request(new URL(url.pathname + '?card=v3', url.origin));
+  const hit = await cache?.match(cacheKey).catch(() => undefined);
+  if (hit) return hit;
+  const base = '/og/' + group + '/' + key + '.png';
+  try {
+    const card = await currentCard(env, group, key);
+    if (!card) return new Response(null, { status: 404 });
+    const [average, count] = card.score ?? [];
+    const current = average ? '/' + average.toFixed(1) + '-' + count : '';
+    if (!variant || variant === current) {
+      const response = await renderShareCard(env.ASSETS, url.origin, { ...card, score: variant ? card.score : undefined });
+      await cache?.put(cacheKey, response.clone()).catch(() => undefined);
+      return response;
+    }
+  } catch {
+    console.warn('[og] Could not prepare current share image');
+  }
+  // Outdated links or unavailable artwork must never claim an incorrect score.
+  const fallback = (variant && await png(env, url.origin, base)) || await png(env, url.origin, '/og-banner.png');
+  if (!fallback) return new Response(null, { status: 404 });
+  const result = new Response(fallback.body, fallback);
+  result.headers.set('Cache-Control', 'public, max-age=60');
+  return result;
 }

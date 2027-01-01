@@ -8,6 +8,7 @@ import dotenv from 'dotenv';
 import { parse } from 'smol-toml';
 import { getApiBase, fetchApps, fetchExtensions, fetchGuides, fetchRatings } from './og/fetchOgData.mjs';
 import { listingCard } from './og/listingCard.mjs';
+import { cardSprites } from './og/cardSprites.mjs';
 import { renderCardTemplate } from './og/templates.mjs';
 import { renderToPng } from './og/renderOgImage.mjs';
 
@@ -167,6 +168,7 @@ async function main() {
     console.log(`Fetched ${apps.length} apps, ${extensions.length} extensions, ${guides.length} guides.`);
 
     if (!apps.length || !extensions.length) throw new Error('Empty listing catalogue');
+    fs.writeFileSync(path.join(DIST_DIR, 'card-sprites.bin'), cardSprites());
     await generateListings(apps, 'apps', 'App');
     await generateListings(extensions, 'extensions', 'Extension');
 
