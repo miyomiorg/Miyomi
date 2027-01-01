@@ -21,14 +21,18 @@ export async function verifyDiscussion(base: Bindings, admin: string) {
   };
   assert.equal((await read(a)).enabled, false);
   const oldFetch = globalThis.fetch;
+  let redirectTokenRequest = false;
   globalThis.fetch = async (url, init) => {
     const host = new URL(String(url)).hostname;
     if (host === 'challenges.cloudflare.com')
       return Response.json({ success: init?.body?.toString().includes('response=verified'), action: 'discussion', hostname: 'miyomi.test' });
+    assert.equal(init?.redirect, 'manual', 'Provider calls must use the Workers-compatible no-follow mode');
     if (host === 'openidconnect.googleapis.com') return Response.json({ sub: '123' });
     if (url === 'https://discord.com/api/v10/users/@me') return Response.json({ id: '123' });
     assert(['oauth2.googleapis.com', 'discord.com'].includes(host));
     assert(new URLSearchParams(String(init?.body)).has('code_verifier'));
+    if (redirectTokenRequest)
+      return Response.redirect('https://provider.test/new-token-endpoint', 307);
     return Response.json({ access_token: 'fixture' });
   };
   try {
@@ -58,6 +62,11 @@ export async function verifyDiscussion(base: Bindings, admin: string) {
       assert.equal(cancel.headers.get('location'), returnTo + '#discussion-error');
       assert.equal(cancel.headers.get('referrer-policy'), 'no-referrer');
       assert(!cancel.headers.get('set-cookie')?.includes('__Host-miyomi-reader='));
+      redirectTokenRequest = true;
+      const redirected = await send(path + state, flow);
+      redirectTokenRequest = false;
+      assert.equal(redirected.headers.get('location'), returnTo + '#discussion-error');
+      assert(!redirected.headers.getSetCookie().some(v => v.startsWith('__Host-miyomi-reader=')));
       const result = await send(path + state, flow);
       assert.equal(result.status, 303);
       assert.equal(result.headers.get('location'), returnTo + '#discussion');
@@ -80,6 +89,14 @@ export async function verifyDiscussion(base: Bindings, admin: string) {
     assert.equal((await send(a, author, create, 'https://other.test')).status, 403);
     assert.equal((await send(a, author, { ...create, token: '' })).status, 403);
     await read(a, author, create);
+    const anonymous = await read(a);
+    assert.equal(anonymous.viewer, null);
+    assert.equal(anonymous.items[0].mine, false);
+    assert.match(anonymous.items[0].alias, /^[0-9a-f]{8}$/);
+    assert.deepEqual(Object.keys(anonymous.items[0]).sort(), [
+      'alias', 'body', 'created', 'edited', 'helpful', 'id', 'liked', 'mine', 'replies',
+      'reported', 'solution', 'solved', 'topic',
+    ]);
     assert.equal((await send(a, author, create)).status, 429);
     await read(e, helper, { ...create, body: 'Extension question' });
     const [post] = (await read(a, author)).items;

@@ -93,7 +93,9 @@ export async function beginLogin(c: Ctx) {
 }
 
 async function json(url: string, init: RequestInit) {
-  const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(8000) });
+  // Workers on our compatibility date support manual redirects. Reject 3xx
+  // below so a provider redirect can never forward credentials to another URL.
+  const response = await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error('Provider unavailable');
   return response.json<Record<string, unknown>>();
 }
