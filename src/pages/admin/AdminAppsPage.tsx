@@ -252,7 +252,7 @@ export function AdminAppsPage() {
           }
         }}
         title="Delete App"
-        message={`Are you sure you want to delete "${deleteTarget?.name}"? This cannot be undone.`}
+        message={`Remove "${deleteTarget?.name}" from the catalog? A super admin can restore it from Change History.`}
       />
     </div>
   );

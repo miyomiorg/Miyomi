@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createDb } from '../../lib/db.ts';
-import { fail, isoNow, ok, requireAdmin, requireResource, type AppEnv } from '../../lib/http.ts';
+import { fail, isoNow, ok, requireAdmin, requireSuperAdmin, requireResource, type AppEnv } from '../../lib/http.ts';
 import { contributors } from '../../db/schema.ts';
 
 export const contributorsRouter = new Hono<AppEnv>();
@@ -62,7 +62,8 @@ contributorsRouter.put('/:id', requireAdmin(), requireResource('contributors', '
 });
 
 /** DELETE /admin/contributors/:id */
-contributorsRouter.delete('/:id', requireAdmin(), requireResource('contributors', 'delete'), async (c) => {
+// Private contacts are intentionally excluded from the recovery journal.
+contributorsRouter.delete('/:id', requireSuperAdmin(), requireResource('contributors', 'delete'), async (c) => {
   try {
     const db = createDb(c.env.DB);
     await db.delete(contributors).where(eq(contributors.id, c.req.param('id')));

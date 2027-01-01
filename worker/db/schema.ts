@@ -865,3 +865,35 @@ export const commentFeedback = sqliteTable('comment_feedback', {
   primaryKey({ columns: [t.commentId, t.kind, t.reader] }),
   index('comment_reports').on(t.kind, t.commentId),
 ]);
+
+// Only the Worker can supply an actor. Context exists inside one D1 batch.
+export const catalogContext = sqliteTable('catalog_context', {
+  slot: integer('slot').primaryKey(),
+  actor: text('actor').notNull(),
+  requestId: text('request_id').notNull(),
+  operation: text('operation').notNull(),
+  source: integer('source'),
+  icon: text('icon'),
+  archive: text('archive'),
+}, t => [check('single_actor', sql`${t.slot}=1`)]);
+
+export const catalogHistory = sqliteTable('catalog_history', {
+  revision: integer('revision').primaryKey({ autoIncrement: true }),
+  actor: text('actor').notNull(),
+  requestId: text('request_id').notNull(),
+  entity: text('entity').notNull(),
+  item: text('item').notNull(),
+  label: text('label').notNull(),
+  action: text('action').notNull(),
+  previous: text('previous'),
+  following: text('following'),
+  source: integer('source'),
+  archive: text('archive'),
+  risk: integer('risk').notNull(),
+  recorded: ts('recorded'),
+}, t => [
+  index('history_item').on(t.entity,t.item,t.revision),
+  index('history_actor').on(t.actor,t.recorded),
+  index('history_time').on(t.recorded),
+  index('history_save').on(t.requestId),
+]);

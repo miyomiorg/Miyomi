@@ -64,6 +64,7 @@ const navSections: NavSection[] = [
     label: 'System',
     items: [
       { path: '/admin/themes', label: 'Themes', icon: Palette },
+      { path: '/admin/history', label: 'Change History', icon: ScrollText },
       { path: '/admin/logs', label: 'Activity Logs', icon: ScrollText },
       { path: '/admin/bot-logs', label: 'Bot Attacks', icon: Bot },
       // { path: '/admin/sessions', label: 'Sessions', icon: Shield },

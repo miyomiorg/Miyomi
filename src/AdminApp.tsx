@@ -31,6 +31,7 @@ const AdminNoticesPage = lazyPage(() => import('./pages/admin/AdminNoticesPage')
 const AdminDonationsPage = lazyPage(() => import('./pages/admin/AdminDonationsPage'), 'AdminDonationsPage');
 const AdminThemesPage = lazyPage(() => import('./pages/admin/AdminThemesPage'), 'AdminThemesPage');
 const AdminSettingsPage = lazyPage(() => import('./pages/admin/AdminSettingsPage'), 'AdminSettingsPage');
+const AdminHistoryPage = lazyPage(() => import('./pages/admin/AdminHistoryPage'), 'AdminHistoryPage');
 const AdminLogsPage = lazyPage(() => import('./pages/admin/AdminLogsPage'), 'AdminLogsPage');
 const AdminBotLogsPage = lazyPage(() => import('./pages/admin/AdminBotLogsPage'), 'AdminBotLogsPage');
 const AdminUsersPage = lazyPage(() => import('./pages/admin/AdminUsersPage'), 'AdminUsersPage');
@@ -82,6 +83,7 @@ export default function AdminApp() {
           <Route path="donations" element={<AdminDonationsPage />} />
           <Route path="themes" element={<AdminThemesPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
+          <Route path="history" element={<AdminHistoryPage />} />
           <Route path="logs" element={<AdminLogsPage />} />
           <Route path="bot-logs" element={<AdminBotLogsPage />} />
           <Route path="admins" element={<ProtectedRoute requireSuperAdmin><AdminUsersPage /></ProtectedRoute>} />

@@ -225,7 +225,7 @@ export function AdminGuidesPage() {
 
 
       <ConfirmDialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDelete}
-        title="Delete Guide" message={`Are you sure you want to delete "${deleteTarget?.name}"?`} />
+        title="Delete Guide" message={`Remove "${deleteTarget?.name}" from the catalog? A super admin can restore it from Change History.`} />
     </div>
   );
 }

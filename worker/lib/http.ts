@@ -11,6 +11,7 @@ import type { admins } from '../db/schema.ts';
 export type AppEnv = {
   Bindings: Bindings;
   Variables: {
+    catalogLogo?: { icon: string; archive: string };
     adminId?: string;
     adminEmail?: string;
     hasTotp?: boolean;

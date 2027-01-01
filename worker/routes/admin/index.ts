@@ -1,3 +1,5 @@
+import { catalogAudit } from '../../lib/catalog-audit.ts';
+import { historyRouter } from './history.ts';
 import { Hono } from 'hono';
 import type { AppEnv } from '../../lib/http.ts';
 import { fail } from '../../lib/http.ts';
@@ -54,6 +56,8 @@ adminRouter.use('*', async (c, next) => {
   await next();
 });
 
+adminRouter.use('*', catalogAudit);
+adminRouter.route('/history', historyRouter);
 adminRouter.route('/dashboard', dashboardRouter);
 adminRouter.route('/comments', moderation);
 adminRouter.route('/submissions', submissionsRouter);

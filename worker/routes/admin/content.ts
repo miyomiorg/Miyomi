@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, ne, eq, inArray, or, sql } from 'drizzle-orm';
 import {
   appGroupMemberships,
   apps,
@@ -7,11 +7,7 @@ import {
   extensionGroupMemberships,
   extensions,
   guides,
-  likes,
-  ratings,
-  settings,
 } from '../../db/schema.ts';
-import { readingPrefix } from '../../lib/blog-reading.ts';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { runBatch, type createDb } from '../../lib/db.ts';
 import { cleanInstallMetadata, safeLink, safeLinks } from '../../lib/sanitize.ts';
@@ -266,7 +262,7 @@ async function getExtensionsFromGroups(db: Db, groupIds: string[]): Promise<stri
     .selectDistinct({ name: extensions.name })
     .from(extensionGroupMemberships)
     .innerJoin(extensions, eq(extensions.id, extensionGroupMemberships.extensionId))
-    .where(inArray(extensionGroupMemberships.groupId, groupIds));
+    .where(and(inArray(extensionGroupMemberships.groupId, groupIds),ne(extensions.status,'deleted')));
   return rows.map((e) => e.name).filter((n): n is string => Boolean(n));
 }
 
@@ -276,7 +272,7 @@ async function getAppsFromGroups(db: Db, groupIds: string[]): Promise<string[]> 
     .selectDistinct({ name: apps.name })
     .from(appGroupMemberships)
     .innerJoin(apps, eq(apps.id, appGroupMemberships.appId))
-    .where(inArray(appGroupMemberships.groupId, groupIds));
+    .where(and(inArray(appGroupMemberships.groupId, groupIds),ne(apps.status,'deleted')));
   return rows.map((a) => a.name).filter((n): n is string => Boolean(n));
 }
 
@@ -296,7 +292,7 @@ export async function syncAppCompatibility(
     db.batch([
       db.select({ slug: apps.slug }).from(apps).where(eq(apps.id, appId)).limit(1),
       db.select({ id: extensions.id, name: extensions.name, slug: extensions.slug, compatibleWith: extensions.compatibleWith })
-        .from(extensions),
+        .from(extensions).where(sql`${extensions.status} <> 'deleted'`),
     ]),
   ]);
   const finalCompatWith = [...new Set([...(manualExtensions || []), ...groupExtensions])].filter(Boolean);
@@ -346,7 +342,7 @@ export async function syncExtensionCompatibility(
     getAppsFromGroups(db, groupIds),
     db.batch([
       db.select({ slug: extensions.slug }).from(extensions).where(eq(extensions.id, extId)).limit(1),
-      db.select({ id: apps.id, name: apps.name, slug: apps.slug, compatibleWith: apps.compatibleWith }).from(apps),
+      db.select({ id: apps.id, name: apps.name, slug: apps.slug, compatibleWith: apps.compatibleWith }).from(apps).where(sql`${apps.status} <> 'deleted'`),
     ]),
   ]);
   const finalCompatWith = [...new Set([...(manualApps || []), ...groupApps])].filter(Boolean);
@@ -451,7 +447,7 @@ export async function findContentItem(
   const t = table === 'app' ? apps : table === 'extension' ? extensions : table === 'guide' ? guides : blogPosts;
   const cond = isUuid ? or(eq(t.id, ref), eq(t.slug, ref)) : eq(t.slug, ref);
   const [row] = await db.select().from(t).where(cond as never).limit(1);
-  return row;
+  return row?.status === 'deleted' ? undefined : row;
 }
 
 /** Apply a status change to any content table. */
@@ -460,29 +456,12 @@ export async function setContentStatus(db: Db, table: 'app' | 'extension' | 'gui
   await db.update(t as unknown as typeof apps).set({ status, updatedAt: new Date().toISOString() }).where(eq((t as typeof apps).id, id));
 }
 
-/**
- * Delete a content item plus everything that references it
- * (memberships, likes and ratings). Use after the FK-less references are cleaned.
- */
+// Keep the row and all dependent records for recovery.
 export async function deleteContentItem(
   db: Db,
   table: 'app' | 'extension' | 'guide' | 'blog',
   id: string,
 ): Promise<void> {
   const t = table === 'app' ? apps : table === 'extension' ? extensions : table === 'guide' ? guides : blogPosts;
-  const ops: BatchItem<'sqlite'>[] = [];
-  if (table === 'app') {
-    ops.push(db.delete(appGroupMemberships).where(eq(appGroupMemberships.appId, id)));
-  } else if (table === 'extension') {
-    ops.push(db.delete(extensionGroupMemberships).where(eq(extensionGroupMemberships.extensionId, id)));
-  }
-  if (table === 'app' || table === 'extension') {
-    ops.push(db.delete(ratings).where(and(eq(ratings.itemType, table), eq(ratings.itemId, id))));
-    ops.push(db
-      .delete(likes)
-      .where(and(eq(likes.itemId, id), eq(likes.itemType, table === 'app' ? 'app' : 'extension'))));
-  }
-  if (table === 'blog') ops.push(db.delete(settings).where(eq(settings.key, readingPrefix + id)));
-  ops.push(db.delete(t as unknown as typeof apps).where(eq((t as typeof apps).id, id)));
-  await runBatch(db, ops);
+  await db.update(t as typeof apps).set({ status: 'deleted', updatedAt: new Date().toISOString() }).where(eq(t.id, id));
 }

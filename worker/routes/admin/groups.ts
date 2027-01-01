@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createDb, runBatch } from '../../lib/db.ts';
 import { fail, isoNow, ok, requireAdmin, requireResource, type AppEnv } from '../../lib/http.ts';
@@ -122,8 +122,8 @@ async function replaceGroupAppMembers(db: ReturnType<typeof createDb>, groupId: 
   // Reads: the group's extension names + the target apps (one round trip).
   const [extRows, appRows] = await db.batch([
     db.selectDistinct({ name: extensions.name }).from(egm)
-      .innerJoin(extensions, eq(extensions.id, egm.extensionId)).where(eq(egm.groupId, groupId)),
-    db.select({ id: apps.id, compatibleWith: apps.compatibleWith }).from(apps).where(inArray(apps.id, ids)),
+      .innerJoin(extensions, eq(extensions.id, egm.extensionId)).where(and(eq(egm.groupId, groupId),ne(extensions.status,'deleted'))),
+    db.select({ id: apps.id, compatibleWith: apps.compatibleWith }).from(apps).where(and(inArray(apps.id, ids), ne(apps.status, 'deleted'))),
   ]);
   const extNames = extRows.map((e) => e.name).filter(Boolean);
   const now = isoNow();
@@ -132,6 +132,7 @@ async function replaceGroupAppMembers(db: ReturnType<typeof createDb>, groupId: 
   await runBatch(db, [
     db.delete(appGroupMemberships).where(and(
       eq(appGroupMemberships.groupId, groupId),
+      inArray(appGroupMemberships.appId, db.select({id: apps.id}).from(apps).where(ne(apps.status, 'deleted'))),
       ids.length ? notInArray(appGroupMemberships.appId, ids) : undefined,
     )),
     ...(appRows.length
@@ -151,8 +152,8 @@ async function replaceGroupExtMembers(db: ReturnType<typeof createDb>, groupId: 
   const agm = appGroupMemberships;
   const [appRows, extRows] = await db.batch([
     db.selectDistinct({ name: apps.name }).from(agm)
-      .innerJoin(apps, eq(apps.id, agm.appId)).where(eq(agm.groupId, groupId)),
-    db.select({ id: extensions.id, compatibleWith: extensions.compatibleWith }).from(extensions).where(inArray(extensions.id, ids)),
+      .innerJoin(apps, eq(apps.id, agm.appId)).where(and(eq(agm.groupId, groupId),ne(apps.status,'deleted'))),
+    db.select({ id: extensions.id, compatibleWith: extensions.compatibleWith }).from(extensions).where(and(inArray(extensions.id, ids), ne(extensions.status, 'deleted'))),
   ]);
   const appNames = appRows.map((a) => a.name).filter(Boolean);
   const now = isoNow();
@@ -160,6 +161,7 @@ async function replaceGroupExtMembers(db: ReturnType<typeof createDb>, groupId: 
   await runBatch(db, [
     db.delete(extensionGroupMemberships).where(and(
       eq(extensionGroupMemberships.groupId, groupId),
+      inArray(extensionGroupMemberships.extensionId, db.select({id: extensions.id}).from(extensions).where(ne(extensions.status, 'deleted'))),
       ids.length ? notInArray(extensionGroupMemberships.extensionId, ids) : undefined,
     )),
     ...(extRows.length

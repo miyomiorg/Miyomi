@@ -1,3 +1,4 @@
+import { HistoryAlerts } from '@/components/admin/HistoryAlerts';
 import { useEffect, useState } from 'react';
 import { dashboardApi } from '@/services/api';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -21,7 +22,7 @@ interface ContributionStats {
 }
 
 export function AdminDashboardPage() {
-  const { isSuperAdmin } = useAdmin();
+  const { isSuperAdmin, isAdmin } = useAdmin();
   const [metrics, setMetrics] = useState<Metrics>({ apps: 0, extensions: 0, guides: 0, pendingSubmissions: 0, activeNotices: 0, totalRatings: 0 });
   const [loading, setLoading] = useState(true);
   const [recentActivity, setRecentActivity] = useState<Array<{ type: string; name: string; date: string }>>([]);
@@ -96,6 +97,7 @@ export function AdminDashboardPage() {
         <h1 className="text-2xl font-bold font-['Poppins',sans-serif] mb-1" style={{ color: 'var(--text-primary)' }}>Dashboard</h1>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Overview of your content and activity</p>
       </div>
+      {isAdmin && <HistoryAlerts />}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         {cards.map(card => {

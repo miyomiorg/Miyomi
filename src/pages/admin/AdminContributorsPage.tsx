@@ -5,7 +5,7 @@ import { AdminModal } from '@/components/admin/AdminModal';
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
 import { AdminFormField, AdminInput, AdminButton, EmptyState } from '@/components/admin/AdminFormElements';
 import { toast } from 'sonner';
-import { useResourceAccess } from '@/hooks/useAdmin';
+import { useAdmin, useResourceAccess } from '@/hooks/useAdmin';
 
 type Contributor = {
   id: string;
@@ -17,6 +17,7 @@ type Contributor = {
 };
 
 export function AdminContributorsPage() {
+  const { isSuperAdmin } = useAdmin();
   const { canWrite, canDelete, writeTitle, deleteTitle } = useResourceAccess('contributors');
   const [contributors, setContributors] = useState<Contributor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -193,7 +194,7 @@ export function AdminContributorsPage() {
                         <AdminButton variant="secondary" onClick={() => openEdit(c)}>
                           <Pencil className="w-4 h-4" />
                         </AdminButton>
-                        <AdminButton variant="destructive" onClick={() => setDeleteTarget(c)} disabled={!canDelete} title={deleteTitle}>
+                        <AdminButton variant="destructive" onClick={() => setDeleteTarget(c)} disabled={!isSuperAdmin || !canDelete} title={isSuperAdmin ? deleteTitle : 'Only super admins can delete private contacts'}>
                           <Trash2 className="w-4 h-4" />
                         </AdminButton>
                       </div>

@@ -113,3 +113,14 @@ it('uses the real new aggregate when an extension gains a vote between builds', 
     sqlite.exec("DELETE FROM ratings WHERE voter_id='fixture-c'");
   }
 });
+
+it('an audited revision supersedes the static extension image and keeps real ratings',async ()=>{
+  sqlite.prepare("INSERT INTO catalog_history(actor,request_id,entity,item,label,action,risk) VALUES ('fixture','test','extensions',?,'Source','restore',0)").run(id);
+  const url='/og/extensions/source/4.5-2.png?v=3&rev=1';
+  const html=await (await get('/extensions/source')).text();
+  expect(html).toContain(url.replace('&','&amp;'));
+  const img=await get(url);
+  expect(img.status).toBe(200);
+  expect(PNG.sync.read(Buffer.from(await img.arrayBuffer())).width).toBe(1200);
+  expect((await get(url+'2')).status).toBe(404);
+});

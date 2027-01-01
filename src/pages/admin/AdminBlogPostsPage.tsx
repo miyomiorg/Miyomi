@@ -130,7 +130,7 @@ export function AdminBlogPostsPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
         title="Delete Blog Post"
-        message={`Are you sure you want to delete "${deleteTarget?.title}"? This cannot be undone.`}
+        message={`Remove "${deleteTarget?.title}" from the catalog? A super admin can restore it from Change History.`}
         confirmLabel="Delete"
         destructive={true}
       />

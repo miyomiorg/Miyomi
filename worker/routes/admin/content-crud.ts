@@ -1,3 +1,4 @@
+import { retainLogo } from '../../lib/catalog-logo.ts';
 import { selectedAlternativeId, isActive } from '../../../src/utils/listingAlternative.ts';
 import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import type { AnySQLiteTable } from 'drizzle-orm/sqlite-core';
@@ -125,7 +126,7 @@ export function makeContentRouter(kind: ContentKind) {
     try {
       const db = createDb(c.env.DB);
       const { limit, offset } = pagination(c);
-      const conds = [];
+      const conds = [sql`${(cfg.table as typeof apps).status} <> 'deleted'`];
       if (c.req.query('status')) conds.push(eq((cfg.table as typeof apps).status, c.req.query('status')!));
       const search = c.req.query('search');
       if (search) conds.push(searchCond(search));
@@ -139,7 +140,7 @@ export function makeContentRouter(kind: ContentKind) {
 
       return ok(c, { items: rows, total: totalRows[0]?.total ?? rows.length });
     } catch (error) {
-      console.error(`[admin/${kind}] list failed:`, error);
+      console.error(`[admin/${kind}] list failed`);
       return fail(c, 500, 'Failed to fetch items');
     }
   });
@@ -152,7 +153,7 @@ export function makeContentRouter(kind: ContentKind) {
       if (!row) return fail(c, 404, 'Item not found');
       return ok(c, row);
     } catch (error) {
-      console.error(`[admin/${kind}] get failed:`, error);
+      console.error(`[admin/${kind}] get failed`);
       return fail(c, 500, 'Failed to fetch item');
     }
   });
@@ -264,7 +265,7 @@ export function makeContentRouter(kind: ContentKind) {
 
       return ok(c, { id }, 201);
     } catch (error) {
-      console.error(`[admin/${kind}] create failed:`, error);
+      console.error(`[admin/${kind}] create failed`);
       return fail(c, 500, 'Failed to create item');
     }
   });
@@ -296,6 +297,7 @@ export function makeContentRouter(kind: ContentKind) {
         const previous = metadata?.replacement_id;
         if (!await validAlternative(db, table, id, payload, previous)) return fail(c, 400, 'Choose another active listing.');
         try {
+          await retainLogo(c, existing, payload.iconUrl);
           await db.update(table).set({ ...(payload as object), updatedAt: isoNow() }).where(eq(table.id, id));
         } catch (error) {
           if (String((error as Error)?.message ?? error).includes('UNIQUE')) return fail(c, 409, 'Slug already exists');
@@ -362,7 +364,7 @@ export function makeContentRouter(kind: ContentKind) {
 
       return ok(c, null);
     } catch (error) {
-      console.error(`[admin/${kind}] update failed:`, error);
+      console.error(`[admin/${kind}] update failed`);
       return fail(c, 500, 'Failed to update item');
     }
   });
@@ -383,7 +385,7 @@ export function makeContentRouter(kind: ContentKind) {
       await db.update(t).set({ status: body.status, updatedAt: isoNow() }).where(eq(t.id, id));
       return ok(c, null);
     } catch (error) {
-      console.error(`[admin/${kind}] status failed:`, error);
+      console.error(`[admin/${kind}] status failed`);
       return fail(c, 500, 'Failed to update status');
     }
   });
@@ -397,10 +399,11 @@ export function makeContentRouter(kind: ContentKind) {
       const existing = await findContentItem(db, kindKey, ref);
       if (!existing) return fail(c, 404, 'Item not found');
       const id = (existing as { id: string }).id;
+      await retainLogo(c, existing);
       await deleteContentItem(db, kindKey, id);
       return ok(c, null);
     } catch (error) {
-      console.error(`[admin/${kind}] delete failed:`, error);
+      console.error(`[admin/${kind}] delete failed`);
       return fail(c, 500, 'Failed to delete item');
     }
   });

@@ -14,6 +14,32 @@ export type Database = {
   }
   public: {
     Tables: {
+      catalog_history: {
+        Row: {
+          revision: number
+          actor: string
+          request_id: string
+          entity: string
+          item: string
+          label: string
+          action: string
+          previous: string | null
+          following: string | null
+          source: number | null
+          archive: string | null
+          risk: number
+          recorded: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      catalog_context: {
+        Row: { slot: number; actor: string; request_id: string; operation: string; source: number | null; icon: string | null; archive: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       admin_logs: {
         Row: {
           action: string

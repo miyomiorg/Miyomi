@@ -218,7 +218,7 @@ export function AdminExtensionsPage() {
           }
         }}
         title="Delete Extension"
-        message={`Are you sure you want to delete "${deleteTarget?.name}"?`}
+        message={`Remove "${deleteTarget?.name}" from the catalog? A super admin can restore it from Change History.`}
       />
     </div>
   );

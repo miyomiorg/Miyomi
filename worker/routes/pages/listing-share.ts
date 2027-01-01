@@ -34,21 +34,27 @@ export function listingShare(group: 'apps' | 'extensions', item: {
   return { image, description: [rating, ...details, overview].filter(Boolean).join(' · ') };
 }
 
-async function currentCard(env: Bindings, group: string, key: string): Promise<Card | undefined> {
+// Keep the static card until an edit or restore invalidates it.
+export function cardRevision(group: 'apps'|'extensions'|'guides') {
+  const table = group === 'guides' ? guides : group === 'apps' ? apps : extensions;
+  return sql<number|null>`(select max(revision) from catalog_history where entity=${group} and item=${table.id})`;
+}
+
+async function currentCard(env: Bindings, group: string, key: string): Promise<(Card & { revision:number|null }) | undefined> {
   const db = createDb(env.DB);
   if (group === 'guides') {
-    const [guide] = await db.select({ name: guides.seoTitle, title: guides.title })
+    const [guide] = await db.select({ revision: cardRevision('guides'), name: guides.seoTitle, title: guides.title })
       .from(guides).where(and(guideIsPublic(), or(eq(guides.slug, key), eq(guides.id, key)))).limit(1);
-    return guide && { label: 'GUIDE', name: guide.name || guide.title, tags: [] };
+    return guide && { revision:guide.revision, label: 'GUIDE', name: guide.name || guide.title, tags: [] };
   }
   const app = group === 'apps';
   const table = app ? apps : extensions;
   const [row] = await db.select({
-    name: table.name, platforms: table.platforms, types: app ? apps.contentTypes : extensions.types,
+    revision: cardRevision(app ? 'apps' : 'extensions'), name: table.name, platforms: table.platforms, types: app ? apps.contentTypes : extensions.types,
     score: communityScore(app ? 'app' : 'extension'),
   }).from(table).where(and(eq(table.status, 'approved'), or(eq(table.slug, key), eq(table.id, key)))).limit(1);
   return row && {
-    label: app ? 'APP' : 'EXTENSION', name: row.name, score: row.score,
+    revision:row.revision, label: app ? 'APP' : 'EXTENSION', name: row.name, score: row.score,
     tags: [...(row.types || []), ...(row.platforms || [])],
   };
 }
@@ -65,17 +71,18 @@ export async function listingImage(env: Bindings, url: URL) {
   const match = /^\/og\/(apps|extensions|guides)\/([\w-]{1,200})(\/[1-5]\.\d-\d{1,10})?\.png$/.exec(url.pathname);
   if (!match || (match[1] === 'guides' && match[3])) return new Response(null, { status: 404 });
   const [, group, key, variant] = match;
-  const exact = await png(env, url.origin, url.pathname);
+  const revision = url.searchParams.get('rev');
+  const exact = revision ? undefined : await png(env, url.origin, url.pathname);
   if (exact) return exact;
 
   const cache = typeof caches === 'undefined' ? undefined : caches.default;
-  const cacheKey = new Request(new URL(url.pathname + '?card=v3', url.origin));
+  const cacheKey = new Request(new URL(url.pathname + '?card=v3' + (revision ? '&rev='+encodeURIComponent(revision) : ''), url.origin));
   const hit = await cache?.match(cacheKey).catch(() => undefined);
   if (hit) return hit;
   const base = '/og/' + group + '/' + key + '.png';
   try {
     const card = await currentCard(env, group, key);
-    if (!card) return new Response(null, { status: 404 });
+    if (!card || (revision && String(card.revision)!==revision)) return new Response(null, { status: 404 });
     const [average, count] = card.score ?? [];
     const current = average ? '/' + average.toFixed(1) + '-' + count : '';
     if (!variant || variant === current) {

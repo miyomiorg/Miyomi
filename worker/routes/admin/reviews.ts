@@ -1,4 +1,5 @@
 ﻿import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { retainLogo } from '../../lib/catalog-logo.ts';
 import { Hono } from 'hono';
 import { createDb } from '../../lib/db.ts';
 import { stripSubmitterPrivileged } from '../../lib/sanitize.ts';
@@ -285,6 +286,7 @@ reviewsRouter.post('/suggestions/:id/approve', requireAdmin(), requireResource(A
     // A public edit can neither add nor remove admin-managed screenshots.
     const gallery = (live.metadata as Record<string, unknown> | null)?.screenshots;
     if (isApp && gallery) payload.metadata = { ...(payload.metadata as object), screenshots: gallery };
+    await retainLogo(c, live, payload.iconUrl);
     await db.update(table).set({ ...(payload as object), updatedAt: isoNow() }).where(eq(table.id, s.targetId));
 
     if (groupIds.length > 0 || manualCompat.length > 0) {
@@ -301,7 +303,7 @@ reviewsRouter.post('/suggestions/:id/approve', requireAdmin(), requireResource(A
     await db.delete(publicEditSuggestions).where(eq(publicEditSuggestions.id, id));
     return ok(c, { targetTable: isApp ? 'apps' : 'extensions', name: payload.name ?? data.name ?? 'item' });
   } catch (error) {
-    console.error('[suggestions] approve failed:', error);
+    console.error('[suggestions] approve failed');
     return fail(c, 500, 'Failed to approve suggestion');
   }
 });

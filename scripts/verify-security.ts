@@ -1,3 +1,5 @@
+import { catalogMigration } from './catalog-migration.ts';
+import { verifyRecovery } from './verify-recovery.ts';
 import assert from 'node:assert/strict';
 import { verifyDiscussion } from './verify-discussion.ts';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -24,7 +26,7 @@ const env = {
   DB: {
     prepare(sql: string) { return { bind(...params: Array<string | number | null>) { return {
       async raw() { return sqlite.prepare(sql).all(...params).map(row => Object.values(row as object)); },
-      async all() { return { results: sqlite.prepare(sql).all(...params) }; },
+      async all() { return { results: sqlite.prepare(sql).all(...params), meta: sqlite.prepare('SELECT changes() AS changes').get() }; },
       async run() { return { success: true, meta: sqlite.prepare(sql).run(...params) }; },
     }; } }; },
     async batch(statements: Array<{ all(): Promise<{ results: unknown[] }> }>) {
@@ -153,6 +155,12 @@ try {
       sqlite.exec("DELETE FROM themes WHERE id IN ('unreleased', 'seasonal', 'live')");
     }
   });
+
+  sqlite.exec(catalogMigration());
+  function fixture(fn: () => void) {
+    sqlite.exec("INSERT INTO catalog_context(slot,actor,request_id,operation,source) VALUES (1,'fixture','fixture','edit',NULL)");
+    try { fn(); } finally { sqlite.exec('DELETE FROM catalog_context'); }
+  }
 
   console.log('\n== Regressions from phase 2 ==');
   await check('saving a group with an UNCHANGED member list succeeds', async () => {
@@ -292,8 +300,8 @@ try {
     const invalid = 'data:text/plain,bad';
     const valid = 'https://example.org/project';
     const links = JSON.stringify([invalid, valid]);
-    sqlite.prepare("UPDATE apps SET upstream_url=?, social_urls=? WHERE id='app-1'").run(invalid, links);
-    sqlite.prepare("UPDATE extensions SET source_url=?, social_urls=? WHERE id='ext-1'").run(invalid, links);
+    fixture(() => sqlite.prepare("UPDATE apps SET upstream_url=?, social_urls=? WHERE id='app-1'").run(invalid, links));
+    fixture(() => sqlite.prepare("UPDATE extensions SET source_url=?, social_urls=? WHERE id='ext-1'").run(invalid, links));
     for (const [path, slug, field] of [['apps', 'app', 'upstreamUrl'], ['extensions', 'ext', 'sourceUrl']]) {
       const list = await request('/api/' + path);
       const detail = await request('/api/' + path + '/' + slug);
@@ -324,8 +332,8 @@ try {
     assert.deepEqual(saved.install_urls, [good]);
     assert.equal(saved.installUrls, undefined);
     assert.deepEqual(saved.highlights, ['Reader']);
-    sqlite.prepare("UPDATE extensions SET metadata=?, auto_url=? WHERE slug='install-check'")
-      .run(JSON.stringify({ installUrls: [bad, good] }), bad.url);
+    fixture(() => sqlite.prepare("UPDATE extensions SET metadata=?, auto_url=? WHERE slug='install-check'")
+      .run(JSON.stringify({ installUrls: [bad, good] }), bad.url));
     const read = await request('/api/extensions/install-check');
     const { data } = await read.json();
     assert.deepEqual(data.metadata.install_urls, [good]);
@@ -388,7 +396,7 @@ try {
     });
   }
   await check('the directory only exposes aggregate votes for approved extensions', async () => {
-    sqlite.exec("INSERT INTO extensions (id, name, slug, status) VALUES ('ext-private', 'Private', 'private', 'pending')");
+    fixture(() => sqlite.exec("INSERT INTO extensions (id, name, slug, status) VALUES ('ext-private', 'Private', 'private', 'pending')"));
     const insert = sqlite.prepare("INSERT INTO ratings(item_type, item_id, voter_id, score) VALUES (?, ?, ?, ?)");
     insert.run('extension', 'ext-private', 'test-a', 1);
     insert.run('app', 'ext-1', 'test-b', 1);
@@ -409,13 +417,16 @@ try {
     assert.equal((await request('/api/ratings/guide/g-pub')).status, 400);
   });
   await check('new-vote limit survives cookie rotation without hiding public results', async () => {
-    sqlite.exec("INSERT INTO apps (id, name, status) VALUES ('limit-app', 'Limit', 'approved')");
+    fixture(() => sqlite.exec("INSERT INTO apps (id, name, status) VALUES ('limit-app', 'Limit', 'approved')"));
     const path = '/api/ratings/app/limit-app';
     for (let i = 0; i < 5; i++) assert.equal((await vote(path, await ratingCookie(path), 4)).status, 200);
     assert.equal((await vote(path, await ratingCookie(path), 1)).status, 429);
     const result = await request(path);
     assert.deepEqual((await result.json() as any).data.counts, [0, 0, 0, 5, 0]);
   });
+
+  await check('protected catalog history, selective restore, deletion and revocation', () =>
+    verifyRecovery(sqlite, request, cookie, env.SESSION_SECRET));
 
   console.log(`\nSECURITY SUITE: ${passed} passed`);
 } finally {

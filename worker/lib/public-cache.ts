@@ -76,10 +76,17 @@ export const publicCache: MiddlewareHandler<AppEnv> = async (c, next) => {
       scope.generation++;
       const keys = new Set(scope.keys.keys());
       // The publishing isolate may never have served the blog index.
-      if (/^\/api\/admin\/blog(?:\/|$)/.test(c.req.path)) {
+      if (/^\/api\/admin\/(?:blog|history)(?:\/|$)/.test(c.req.path)) {
         const index = new URL('/api/blog', c.req.url);
         index.searchParams.set('__public_cache', cacheVersion);
         keys.add(index.href);
+      }
+      if (c.req.path.startsWith('/api/admin/history/')) {
+        for (const path of ['/api/apps','/api/extensions','/api/guides','/api/faqs','/api/ratings/apps','/api/ratings/extensions']) {
+          const index = new URL(path, c.req.url);
+          index.searchParams.set('__public_cache', cacheVersion);
+          keys.add(index.href);
+        }
       }
       scope.keys.clear();
       // Await deletion so a subsequent read in this isolate cannot see an old entry.

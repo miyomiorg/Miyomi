@@ -85,6 +85,13 @@
       "when": 1798243075433,
       "tag": "0011_listing_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798840567933,
+      "tag": "0012_catalog_history",
+      "breakpoints": true
     }
   ]
 }

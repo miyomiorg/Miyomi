@@ -176,13 +176,13 @@ submissionsRouter.post('/:id/approve', requireAdmin(), requireResource(ANY, 'wri
       sub.submitterEmail,
       sub.submitterContact,
       { type: sub.submissionType, id: newId, name },
-    ).catch((err) => console.error('[submissions] contributor upsert failed:', err));
+    ).catch(() => console.error('[submissions] contributor upsert failed'));
 
     await db.delete(submissions).where(eq(submissions.id, id));
     await log(isApp ? 'submission.approve_app' : 'submission.approve_extension', { id: newId });
     return ok(c, { targetTable: isApp ? 'apps' : 'extensions', targetId: newId, name });
   } catch (error) {
-    console.error('[submissions] approve failed:', error);
+    console.error('[submissions] approve failed');
     return fail(c, 500, 'Failed to approve submission');
   }
 });

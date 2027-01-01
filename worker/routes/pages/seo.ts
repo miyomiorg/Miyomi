@@ -2,7 +2,7 @@ import { routeTitle, detailTitle, notFoundTitle } from '../../../src/lib/pageTit
 import { eq, or, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { Bindings } from '../../env';
-import { communityScore, listingImage, listingShare, shareDate } from './listing-share.ts';
+import { cardRevision, communityScore, listingImage, listingShare, shareDate } from './listing-share.ts';
 import { releaseIndex, withRelease } from '../../lib/app-releases.ts';
 import { verifiedUpdate } from '../../lib/extension-updates.ts';
 import { createDb } from '../../lib/db.ts';
@@ -150,7 +150,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
     if (pathname.startsWith('/software/')) {
       const ref = slug;
       const cols = {
-        id: apps.id, slug: apps.slug, score: communityScore('app'),
+        revision:cardRevision('apps'), id: apps.id, slug: apps.slug, score: communityScore('app'),
         version: apps.version, lastReleaseDate: apps.lastReleaseDate, repoUrl: apps.repoUrl,
         name: apps.name, status: apps.status, seoTitle: apps.seoTitle, seoDescription: apps.seoDescription,
         shortDescription: apps.shortDescription, description: apps.description, ogImageUrl: apps.ogImageUrl,
@@ -170,7 +170,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
           /^(?:unknown|n\/a|latest)$/i.test(version) ? '' : truncate(version, 32),
           shareDate('Released', cached?.date || real.lastReleaseDate));
         seo.socialDescription = share.description;
-        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || share.image);
+        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || share.image + (real.revision ? '&rev='+real.revision : ''));
         seo.jsonLd = {
           '@context': 'https://schema.org',
           '@type': 'SoftwareApplication',
@@ -187,7 +187,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
     } else if (pathname.startsWith('/extensions/')) {
       const ref = slug;
       const cols = {
-        id: extensions.id, slug: extensions.slug, score: communityScore('extension'),
+        revision:cardRevision('extensions'), id: extensions.id, slug: extensions.slug, score: communityScore('extension'),
         lastUpdated: extensions.lastUpdated, repoUrl: extensions.repoUrl, metadata: extensions.metadata,
         manualUrl: extensions.manualUrl, autoUrl: extensions.autoUrl,
         name: extensions.name, status: extensions.status, seoTitle: extensions.seoTitle,
@@ -205,7 +205,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         const share = listingShare('extensions', real, seo.description,
           shareDate(update ? label[update.kind] : 'Reported update', update?.date || real.lastUpdated));
         seo.socialDescription = share.description;
-        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || share.image);
+        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || share.image + (real.revision ? '&rev='+real.revision : ''));
         seo.jsonLd = {
           '@context': 'https://schema.org',
           '@type': 'SoftwareSourceCode',
@@ -222,7 +222,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
       const ref = slug;
       // Only the first ~1000 chars of the body are needed for the summary.
       const cols = {
-        slug: guides.slug, title: guides.title, status: guides.status, seoTitle: guides.seoTitle,
+        revision:cardRevision('guides'), slug: guides.slug, title: guides.title, status: guides.status, seoTitle: guides.seoTitle,
         seoDescription: guides.seoDescription, description: guides.description, ogImageUrl: guides.ogImageUrl,
         authorName: guides.authorName, author: guides.author, createdAt: guides.createdAt, updatedAt: guides.updatedAt,
         contentHead: sql<string | null>`substr(coalesce(${guides.contentHtml}, ${guides.content}), 1, 1000)`,
@@ -233,7 +233,7 @@ async function resolveSeo(env: Bindings, pathname: string, slug: string | null):
         const summary = truncate(stripHtml(real.contentHead || ''), 150);
         seo.title = detailTitle('guides', real.title, real.seoTitle);
         seo.description = real.seoDescription || real.description || summary || `Read ${real.title} on ${SITE_NAME} Guides.`;
-        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/guides/${real.slug || ref}.png?v=3`);
+        seo.ogImage = absoluteImageUrl(env, real.ogImageUrl || `/og/guides/${real.slug || ref}.png?v=3` + (real.revision ? '&rev='+real.revision : ''));
         seo.ogType = 'article';
         seo.jsonLd = {
           '@context': 'https://schema.org',
