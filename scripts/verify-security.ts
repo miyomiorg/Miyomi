@@ -70,12 +70,12 @@ try {
 
   await check('discussion OAuth, permissions, replies, moderation and spam checks', () => verifyDiscussion(env, cookie));
 
-  await check('comment moderation requires 2FA and separates read, hide and block permissions', async () => {
+  await check('comment moderation requires 2FA and separates read, reject and block permissions', async () => {
     const path = '/api/admin/comments';
     const headers = { Cookie: cookie, ...json };
-    const post = sqlite.prepare("SELECT id FROM comments WHERE topic = 'Reply'").get();
-    const change = (action: string) => request(path + '/' + post!.id, {
-      method: 'POST', headers, body: JSON.stringify({ action }),
+    const post = sqlite.prepare("SELECT id, edited_at FROM comments WHERE topic = 'Reply'").get()!;
+    const change = (action: string, edited = post.edited_at) => request(path + '/' + post.id, {
+      method: 'POST', headers, body: JSON.stringify({ action, status: 'published', edited }),
     });
     sqlite.exec("UPDATE admins SET totp_secret = NULL WHERE id='admin'");
     assert.equal((await request(path, { headers })).status, 403);
@@ -86,9 +86,11 @@ try {
       VALUES ('mod-comment-test', 'admin', 'reports', 1, 0);
     `);
     assert.equal((await request(path, { headers })).status, 200);
-    assert.equal((await change('hide')).status, 403);
+    assert.equal((await change('reject')).status, 403);
     sqlite.exec("UPDATE moderator_permissions SET can_write=1 WHERE id='mod-comment-test'");
-    assert.equal((await change('hide')).status, 200);
+    assert.equal((await change('reject', null)).status, 409);
+    assert.equal((await change('reject')).status, 200);
+    assert.equal((await change('delete')).status, 403);
     assert.equal((await change('ban')).status, 403);
     sqlite.exec(`
       UPDATE user_roles SET role='super_admin' WHERE user_id='admin';

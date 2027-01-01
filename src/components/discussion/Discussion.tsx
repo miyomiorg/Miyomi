@@ -177,7 +177,8 @@ export default function Discussion({ target }: { target: Listing }) {
       if (value?.action === 'create' && !value.parent) { setOffset(0); setSort('new'); setTopic(''); }
       if (value?.action === 'delete' && offset > 0 && page?.items.length === 1) setOffset(0);
       setNotice(!value ? 'Signed out.' : value.action === 'report' ? 'Sent to the moderation team.' :
-        value.action === 'create' ? value.parent ? 'Reply posted.' : 'Comment posted.' : '');
+        value.action === 'edit' ? 'Edit pending review. Your comment is hidden until approved.' :
+        value.action === 'create' ? (value.parent ? 'Reply' : 'Comment') + ' pending review. It will appear after approval.' : '');
       refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Couldn’t save. Try again.');
@@ -230,7 +231,7 @@ export default function Discussion({ target }: { target: Listing }) {
           </button>)}</div>
         </div>}
         {writing && !viewer?.banned && <>
-          <small>Comments are public under your reader alias.</small>
+          <small>Comments and edits appear under your reader alias after approval.</small>
           <div className="dc-line dc-send">
             {!draft.edit && !draft.parent && <select aria-label="Topic" value={draft.topic}
               onChange={e => setDraft({ ...draft, topic: e.target.value as Topic })}>

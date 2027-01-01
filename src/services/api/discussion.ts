@@ -17,9 +17,13 @@ export type DiscussionPage = {
 export type Change =
   | { action: 'create' | 'edit'; body: string; token: string; topic: Topic; commentId?: string; parent?: string }
   | { action: 'delete' | 'helpful' | 'solution' | 'report'; commentId: string; value?: boolean };
+export const queues = ['pending', 'published', 'reported', 'rejected', 'all'] as const;
+export type Queue = typeof queues[number];
 export type ModerationPage = {
+  counts: Record<Queue, number>;
   items: { id: string; body: string; created: string; alias: string; topic: string; reports: number;
-    banned: boolean; hidden: boolean; app?: string; extension?: string }[];
+    banned: boolean; status: 'published' | 'pending' | 'rejected' | 'deleted'; edited: string | null;
+    parentBody?: string; parentHidden?: boolean; app?: string; extension?: string }[];
   providers: Provider[]; more: boolean; canBan: boolean;
 };
 const base = '/discussion';
@@ -31,7 +35,8 @@ export const discussionApi = {
   login: (provider: Provider, { type, id }: Listing) => http.post<{ url: string }>(base + '/login/' + provider, { type, id }),
   logout: () => http.post(base + '/logout', {}),
   change: (target: Listing, change: Change) => http.post(path(target), change),
-  queue: (group: string, offset: number) =>
-    http.get<ModerationPage>('/admin/comments?' + new URLSearchParams({ group, offset: String(offset) }), options),
-  moderate: (id: string, action: string) => http.post('/admin/comments/' + encodeURIComponent(id), { action }),
+  queue: (group: Queue, offset: number, filters: Record<string, string>) =>
+    http.get<ModerationPage>('/admin/comments?' + new URLSearchParams({ ...filters, group, offset: String(offset) }), options),
+  moderate: ({ id, status, edited }: ModerationPage['items'][number], action: string) =>
+    http.post('/admin/comments/' + encodeURIComponent(id), { action, status, edited }),
 };

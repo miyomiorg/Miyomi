@@ -309,7 +309,6 @@ export function AppDetailPage({ appId, detail, onNavigate }: AppDetailPageProps)
       </section>
       <CommunityRating type="app" id={app.id} />
       <DiscussionLink />
-      {!!app.screenshots?.length && <AppScreenshots key={app.id} name={app.name} images={app.screenshots} />}
       <ListingAbout name={app.name} description={app.description} highlights={app.highlights}
         forkOf={app.forkOf?.trim()} upstreamUrl={upstream}
         tags={app.keywords} platforms={app.platforms} types={app.contentTypes} status={app.devStatus} />
@@ -364,6 +363,7 @@ export function AppDetailPage({ appId, detail, onNavigate }: AppDetailPageProps)
 
       <ListingTutorials tutorials={app.tutorials} />
       <ListingDiscussion type="app" id={app.id} name={app.name} />
+      {!!app.screenshots?.length && <AppScreenshots key={app.id} name={app.name} images={app.screenshots} />}
     </div>
   );
 }

@@ -6,7 +6,11 @@ import Discussion from '../src/components/discussion/Discussion';
 import { ListingDiscussion } from '../src/components/discussion/ListingDiscussion';
 import { discussionApi, type DiscussionPage, type Listing } from '../src/services/api/discussion';
 
-vi.mock('react-turnstile', () => ({ default: () => null }));
+let verify: (token: string) => void;
+vi.mock('react-turnstile', () => ({ default: ({ onVerify }) => {
+  verify = onVerify;
+  return null;
+} }));
 let root: Root;
 let el: HTMLDivElement;
 const page: DiscussionPage = {
@@ -52,6 +56,27 @@ it.each(['app', 'extension'] as const)('shows the configured sign-ins and restor
   expect(el.querySelector('.dc-send button')).toBeNull();
   await act(async () => root.render(createElement(Discussion, { key: 'next', target: { ...target, type, id: 'next' } })));
   expect(el.querySelector('textarea')?.value).toBe('');
+});
+
+it.each([
+  ['app', {}, 'Comment pending review'],
+  ['extension', { parent: 'test' }, 'Reply pending review'],
+  ['app', { edit: 'test' }, 'Edit pending review'],
+] as const)('explains moderation after saving a %s draft %j', async (type, draft, message) => {
+  vi.spyOn(discussionApi, 'page').mockResolvedValue({
+    ...page, viewer: { alias: '12345678', provider: 'google', banned: false },
+  });
+  const save = vi.spyOn(discussionApi, 'change').mockResolvedValue({ pending: true });
+  sessionStorage.setItem('miyomi:discussion:' + type + ':fixture', JSON.stringify({
+    ...draft, body: 'Waiting for approval', topic: 'General', until: Date.now() + 60000,
+  }));
+  await act(async () => root.render(createElement(Discussion, { target: { ...target, type } })));
+  await act(async () => verify('verified'));
+  await act(async () => el.querySelector<HTMLButtonElement>('.dc-send button')!.click());
+  expect(save).toHaveBeenCalledOnce();
+  expect(el.querySelector('.dc-notice')?.textContent).toContain(message);
+  expect(el.querySelector('textarea')?.value).toBe('');
+  expect(el.querySelector('.dc-thread')).toBeNull();
 });
 
 it('shows only Google when Discord is not configured', async () => {

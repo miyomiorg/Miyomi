@@ -235,6 +235,15 @@ preview shares production D1 and is unsuitable for writing test comments.
 `npm run verify:security` runs the Worker with disposable SQLite and mocked
 OAuth and Turnstile responses. It never signs in to a real provider.
 
+New comments, replies and edits use the existing 0011 schema. The Worker sets
+`hidden = 1` and prefixes the validated topic with `pending:` in the same
+write. Approval removes the prefix and unhides the row. Rejection removes
+only the prefix. Existing hidden rows remain rejected. No backfill is required.
+An edited root hides its thread until approved. Deleting a root redacts its
+text and leaves a placeholder only while published replies exist.
+Reader blocks prevent participation and new approvals without unpublishing
+existing posts. Reports remain open until explicitly dismissed.
+
 ### Release checklist for the Worker owner
 
 1. Check that Wrangler is connected to the account hosting `miyomi`, that

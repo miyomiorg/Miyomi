@@ -38,7 +38,9 @@ discussion.get('/:type/:id', async c => {
   const [path, reader] = await Promise.all([listing(c, type, id), currentReader(c)]);
   if (!path) return fail(c, 404, 'Listing unavailable.');
   const target = eq(type === 'app' ? posts.appId : posts.extensionId, id);
-  const visible = and(target, eq(posts.hidden, false));
+  // Keep a deleted root only while it anchors a published reply.
+  const visible = and(target, eq(posts.hidden, false),
+    sql`(${posts.topic} != 'deleted' or exists (select 1 from comments as r where r.parent = ${posts.id} and r.hidden = 0 and r.topic != 'deleted'))`);
   let canSolve = false;
   if (parent) {
     const [root] = await db.select({ reader: posts.reader, topic: posts.topic }).from(posts)
@@ -46,7 +48,8 @@ discussion.get('/:type/:id', async c => {
     if (!root) return fail(c, 404, 'Thread unavailable.');
     canSolve = root.reader === reader?.id && ['Question', 'Issue'].includes(root.topic);
   }
-  const where = and(visible, parent ? eq(posts.parent, parent) : isNull(posts.parent),
+  const where = and(visible, parent ? and(eq(posts.parent, parent),
+    exists(db.select({ id: child.id }).from(child).where(and(eq(child.id, parent), eq(child.hidden, false))))) : isNull(posts.parent),
     topic && !parent ? eq(posts.topic, topic) : undefined);
   const likes = sql<number>`(select count(*) from ${feedback} where ${feedback.commentId} = ${posts.id} and ${feedback.kind} = 'helpful')`;
   const order = parent ? [desc(posts.solution), desc(posts.createdAt)] :
@@ -59,7 +62,7 @@ discussion.get('/:type/:id', async c => {
       id: posts.id, reader: posts.reader, body: posts.body, topic: posts.topic,
       created: posts.createdAt, edited: posts.editedAt, solution: posts.solution,
       helpful: likes.as('helpful'), liked: mine('helpful').as('liked'), reported: mine('report').as('reported'),
-      replies: sql<number>`(select count(*) from ${posts} as child where child.parent = ${posts.id} and child.hidden = 0)`,
+      replies: sql<number>`(select count(*) from ${posts} as child where child.parent = ${posts.id} and child.hidden = 0 and child.topic != 'deleted')`,
       solved: exists(db.select({ id: child.id }).from(child).where(and(
         eq(child.parent, posts.id), eq(child.solution, true), eq(child.hidden, false)))),
     }).from(posts).innerJoin(readers, eq(readers.id, posts.reader))
@@ -129,16 +132,28 @@ discussion.post('/:type/:id', async c => {
     const key = btoa(String.fromCharCode(...new Uint8Array(hash)));
     if (!await consumeLimit(DB, reader.id, 'discussion:repeat:' + key, 300, 1))
       return fail(c, 429, 'You just posted this message.');
+    // Hidden is the publication gate even for older readers of the database.
+    // Only server-validated topics receive this marker. Old hidden posts stay rejected.
+    const review = { hidden: true, topic: 'pending:' + topic, body };
+    const allowed = exists(db.select({ id: readers.id }).from(readers)
+      .where(and(eq(readers.id, reader.id), eq(readers.banned, false))));
     if (action === 'edit') {
-      const changed = await db.update(posts).set({ body, editedAt: isoNow(), solution: false })
-        .where(and(visible, eq(posts.id, item.id), eq(posts.reader, reader.id))).returning({ id: posts.id });
-      return changed.length ? ok(c, true) : fail(c, 409, 'This comment changed. Refresh to continue.');
+      const changed = await db.update(posts).set({ ...review, editedAt: isoNow(), solution: false })
+        .where(and(visible, allowed, eq(posts.id, item.id), eq(posts.reader, reader.id),
+          sql`${posts.editedAt} is ${item.editedAt}`)).returning({ id: posts.id });
+      return changed.length ? ok(c, { pending: true }) : fail(c, 409, 'This comment changed. Refresh to continue.');
     }
-    await db.insert(posts).values({
-      id: crypto.randomUUID(), reader: reader.id, topic, body, parent: parent?.id,
-      ...(type === 'app' ? { appId: id } : { extensionId: id }),
-    });
-    return ok(c, true, 201);
+    const validParent = parent && exists(db.select({ id: posts.id }).from(posts)
+      .where(and(visible, eq(posts.id, parent.id), isNull(posts.parent))));
+    const inserted = await db.insert(posts).select(db.select({
+      id: sql<string>`${crypto.randomUUID()}`.as('id'),
+      appId: sql<string>`${type === 'app' ? id : null}`.as('appId'), extensionId: sql<string>`${type === 'extension' ? id : null}`.as('extensionId'),
+      reader: readers.id, parent: sql<string>`${parent?.id ?? null}`.as('parent'),
+      topic: sql<string>`${review.topic}`.as('topic'), body: sql<string>`${body}`.as('body'), hidden: sql<boolean>`1`.as('hidden'),
+      solution: sql<boolean>`0`.as('solution'), createdAt: sql<string>`${isoNow()}`.as('createdAt'), editedAt: sql<string>`null`.as('editedAt'),
+    }).from(readers).where(and(eq(readers.id, reader.id), eq(readers.banned, false), validParent || undefined)))
+      .returning({ id: posts.id });
+    return inserted.length ? ok(c, { pending: true }, 201) : fail(c, 409, 'Thread or reader changed. Refresh to continue.');
   }
   if (action === 'delete' && item.reader === reader.id) {
     // Redact the author's text without destroying anybody else's replies.
