@@ -12,8 +12,17 @@ const sections = [
   { path: '/blog', title: 'Blog', description: 'Read news and reviews', icon: Newspaper },
 ];
 
+function XLogo({ className }: { className?: string }) {
+  return (
+    <svg className={className} aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
+
 const socials = [
   { label: 'Discord', href: 'https://discord.gg/hfYtH9hrRm', icon: DiscordIcon },
+  { label: 'X', href: 'https://x.com/iiTachiyomi', icon: XLogo },
   { label: 'Telegram', href: 'https://t.me/iitachiyomi', icon: TelegramIcon },
   { label: 'YouTube', href: 'https://www.youtube.com/@iitachiyomi', icon: Youtube },
 ];
@@ -36,7 +45,7 @@ export function HomePage() {
             className="h-20 w-[4.5rem] object-contain md:h-28 md:w-[6.5rem]"
             {...HIGH_FETCH_PRIORITY}
           />
-          <h1 className="font-['Poppins',sans-serif] text-[2.5rem] font-extrabold leading-none tracking-tight md:text-6xl">
+          <h1 className="sr-only md:not-sr-only font-['Poppins',sans-serif] font-extrabold leading-none tracking-tight md:text-6xl">
             Miyomi
           </h1>
         </div>
@@ -78,17 +87,17 @@ export function HomePage() {
         ))}
       </nav>
 
-      <nav aria-label="Community" className="mt-5 flex flex-wrap items-center justify-evenly gap-x-2 sm:justify-center sm:gap-x-8 md:mt-10 md:gap-x-14">
+      <nav aria-label="Community" className="mt-5 flex flex-wrap items-center justify-between sm:justify-center sm:gap-x-8 md:mt-10 md:gap-x-14">
         {socials.map(({ label, href, icon: Icon }) => (
           <a
             key={href}
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 items-center gap-1.5 rounded text-sm font-medium hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] md:gap-2 md:text-base"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded text-sm font-medium hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] md:gap-2 md:text-base"
           >
-            <Icon className="size-4 sm:size-5" aria-hidden="true" />
-            {label}
+            <Icon className="size-5" aria-hidden="true" />
+            <span className={label === 'X' ? 'sr-only' : 'max-[360px]:sr-only'}>{label}</span>
           </a>
         ))}
       </nav>

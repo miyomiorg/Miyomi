@@ -22,8 +22,9 @@ it('keeps homepage navigation available without loading the catalog or opening s
     expect(fetcher).not.toHaveBeenCalled();
     expect(Array.from(host.querySelectorAll('a'), a => a.getAttribute('href'))).toEqual([
       '/software', '/extensions', '/guides', '/blog',
-      'https://discord.gg/hfYtH9hrRm', 'https://t.me/iitachiyomi', 'https://www.youtube.com/@iitachiyomi',
+      'https://discord.gg/hfYtH9hrRm', 'https://x.com/iiTachiyomi', 'https://t.me/iitachiyomi', 'https://www.youtube.com/@iitachiyomi',
     ]);
+    expect(host.querySelector('a[href^="https://x.com/"]')?.textContent).toBe('X');
 
     const search = host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
     search.focus();
